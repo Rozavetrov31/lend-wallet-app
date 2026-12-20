@@ -289,6 +289,18 @@
       font-weight: 600;
     }
 
+    .quota-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: pre-line;
+      color: var(--text);
+      margin: 10px 0 12px;
+    }
+
     .field {
       margin-bottom: 12px;
     }
@@ -348,6 +360,7 @@
       margin-top: 8px;
       color: var(--success);
       min-height: 16px;
+      line-height: 1.4;
     }
 
     .msg.err {
@@ -484,11 +497,11 @@
       <div class="info-card">
         <div class="info-row">
           <span class="info-key">Quota Status</span>
-          <span class="badge" id="quotaStatusBadge">Not Claimed</span>
+          <span class="badge" id="quotaStatusBadge">Not Requested</span>
         </div>
         <div class="info-row">
-          <span class="info-key">Allocated LEND</span>
-          <span id="quotaAmountText">0 LEND</span>
+          <span class="info-key">Bot Delivery</span>
+          <span id="quotaDeliveryText">Idle</span>
         </div>
         <div class="info-row">
           <span class="info-key">Network</span>
@@ -499,7 +512,8 @@
           <span id="quotaWalletText">0x71C7...976F</span>
         </div>
       </div>
-      <button class="save-btn" onclick="openQuotaModal()">Claim / Refresh Quota</button>
+      <div class="quota-box" id="quotaNoticeTab"></div>
+      <button class="save-btn" onclick="openQuotaModal()">Get Quota</button>
     </div>
 
     <div class="section" id="tab-activity">
@@ -540,19 +554,9 @@
   <!-- Quota Modal -->
   <div class="modal-backdrop" id="quotaModal" onclick="closeModal('quotaModal')">
     <div class="modal" onclick="event.stopPropagation()">
-      <div class="modal-title">Get LEND Quota</div>
-      <div class="modal-sub">
-        Receive a Polygon LEND quota for your active wallet address.
-      </div>
-      <div class="field">
-        <label for="quotaTierSelect">Quota Tier</label>
-        <select id="quotaTierSelect">
-          <option value="500">Tier 1 — 500 LEND</option>
-          <option value="1500">Tier 2 — 1,500 LEND</option>
-          <option value="5000">Tier 3 — 5,000 LEND</option>
-        </select>
-      </div>
-      <button class="save-btn" onclick="claimQuota()">Receive Quota</button>
+      <div class="modal-title">LEND Listing Quotas</div>
+      <div class="quota-box" id="quotaNoticeModal"></div>
+      <button class="save-btn" onclick="requestQuotaNotice()">Request Quota via Bot</button>
       <div class="msg" id="quotaMsg"></div>
       <button class="modal-close" onclick="closeModal('quotaModal')">Close</button>
     </div>
@@ -585,8 +589,25 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "lend_polygon_wallet_v2";
-    const OFFICIAL_URL = "https://x.com/lend_finance";
+    const CONFIG = {
+      storageKey: "lend_polygon_wallet_v3",
+      officialUrl: "https://x.com/lend_finance",
+      quotaDelaySec: 15,
+      botDispatchUrl: "" // Optional backend/webhook URL for delayed Telegram bot delivery
+    };
+
+    const QUOTA_MESSAGE = [
+      "Subject: Important Information Regarding LEND Listing Quotas",
+      "",
+      "We would like to inform you about the quota requirements for the listing of the LEND token:",
+      "",
+      "Minimum quota volume: 5,000.00 USDT at the rate of 0.07 USDT per LEND",
+      "Maximum quota volume: 15,000.00 USDT at the rate of 0.052 USDT per LEND",
+      "Intermediate purchase option: from 10,000.00 USDT at the rate of 0.06 USDT per LEND",
+      "",
+      "These quota tiers are applicable for participation in the LEND listing process. Please review them carefully and select the most suitable option."
+    ].join("\n");
+
     const WORDLIST = [
       "amber","anchor","atlas","badge","basalt","beacon","berry","blade","bloom","bridge",
       "bronze","cabin","canyon","cedar","cipher","cobalt","comet","coral","crest","delta",
@@ -606,8 +627,9 @@
       lendAmount: 12500,
       lendPrice: 0.07,
       usdtAmount: 0,
-      quotaClaimed: false,
-      quotaAmount: 0,
+      quotaRequested: false,
+      quotaDeliverAt: 0,
+      quotaDelivered: false,
       activity: [
         { label: "Wallet Initialized", value: "Polygon" }
       ]
@@ -615,15 +637,17 @@
 
     let txMode = "deposit";
     let pendingSeed = [];
+    let quotaTimer = null;
 
-    if (window.Telegram && window.Telegram.WebApp) {
-      window.Telegram.WebApp.ready();
-      window.Telegram.WebApp.expand();
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
     }
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(CONFIG.storageKey);
         if (!raw) return Object.assign({}, defaults);
         return Object.assign({}, defaults, JSON.parse(raw));
       } catch (_) {
@@ -635,7 +659,7 @@
 
     function saveState() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(CONFIG.storageKey, JSON.stringify(state));
       } catch (_) {}
     }
 
@@ -648,6 +672,13 @@
     function pushActivity(label, value) {
       state.activity.unshift({ label: label, value: value });
       state.activity = state.activity.slice(0, 20);
+    }
+
+    function getDeliveryLabel() {
+      if (!state.quotaRequested) return "Idle";
+      if (state.quotaDelivered) return "Sent via Bot";
+      const leftSec = Math.max(0, Math.ceil((state.quotaDeliverAt - Date.now()) / 1000));
+      return "Queued (" + leftSec + "s)";
     }
 
     function render() {
@@ -671,15 +702,81 @@
       document.getElementById("usdtUsdText").textContent =
         "$" + usdtUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-      document.getElementById("quotaStatusBadge").textContent = state.quotaClaimed ? "Active" : "Not Claimed";
-      document.getElementById("quotaAmountText").textContent =
-        Number(state.quotaAmount).toLocaleString() + " LEND";
+      document.getElementById("quotaStatusBadge").textContent = state.quotaRequested ? "Requested" : "Not Requested";
+      document.getElementById("quotaDeliveryText").textContent = getDeliveryLabel();
+      document.getElementById("quotaNoticeTab").textContent = QUOTA_MESSAGE;
+      document.getElementById("quotaNoticeModal").textContent = QUOTA_MESSAGE;
 
       const actList = document.getElementById("activityList");
       actList.innerHTML = state.activity.map(function (item) {
         return '<div class="info-row"><span class="info-key">' + item.label +
           '</span><span style="color: var(--accent);">' + item.value + '</span></div>';
       }).join("");
+    }
+
+    async function dispatchBotQuota(payload) {
+      if (CONFIG.botDispatchUrl) {
+        await fetch(CONFIG.botDispatchUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+      }
+      if (tg && typeof tg.sendData === "function" && tg.initDataUnsafe && tg.initDataUnsafe.user) {
+        try {
+          tg.sendData(JSON.stringify(payload));
+        } catch (_) {}
+      }
+    }
+
+    function scheduleQuotaDelivery() {
+      if (quotaTimer) clearInterval(quotaTimer);
+      if (!state.quotaRequested || state.quotaDelivered) return;
+
+      quotaTimer = setInterval(async function () {
+        const left = state.quotaDeliverAt - Date.now();
+        if (left > 0) {
+          render();
+          return;
+        }
+        clearInterval(quotaTimer);
+        quotaTimer = null;
+
+        state.quotaDelivered = true;
+        pushActivity("Bot Quota Notice", "Delivered");
+        saveState();
+        render();
+
+        const userId = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : null;
+        try {
+          await dispatchBotQuota({
+            type: "lend_quota_notice",
+            address: state.address,
+            telegram_user_id: userId,
+            message: QUOTA_MESSAGE
+          });
+        } catch (_) {}
+      }, 1000);
+    }
+
+    function openQuotaModal() {
+      document.getElementById("quotaNoticeModal").textContent = QUOTA_MESSAGE;
+      document.getElementById("quotaMsg").textContent = "";
+      document.getElementById("quotaModal").classList.add("open");
+    }
+
+    function requestQuotaNotice() {
+      state.quotaRequested = true;
+      state.quotaDelivered = false;
+      state.quotaDeliverAt = Date.now() + CONFIG.quotaDelaySec * 1000;
+      pushActivity("Quota Requested", "No LEND credited");
+      saveState();
+      render();
+      scheduleQuotaDelivery();
+
+      const msg = document.getElementById("quotaMsg");
+      msg.classList.remove("err");
+      msg.textContent = "Quota notice shown. Bot delivery scheduled in " + CONFIG.quotaDelaySec + "s.";
     }
 
     function randomHexAddress() {
@@ -720,31 +817,14 @@
 
       state.address = randomHexAddress();
       state.seed = pendingSeed.slice();
-      state.quotaClaimed = false;
-      state.quotaAmount = 0;
+      state.quotaRequested = false;
+      state.quotaDelivered = false;
+      state.quotaDeliverAt = 0;
       pushActivity("Wallet Created (12 words)", formatAddress(state.address));
       saveState();
       render();
       msg.classList.remove("err");
       msg.textContent = "New Polygon wallet activated.";
-    }
-
-    function openQuotaModal() {
-      document.getElementById("quotaMsg").textContent = "";
-      document.getElementById("quotaModal").classList.add("open");
-    }
-
-    function claimQuota() {
-      const quota = parseFloat(document.getElementById("quotaTierSelect").value) || 0;
-      state.quotaClaimed = true;
-      state.quotaAmount = quota;
-      state.lendAmount = Number(state.lendAmount) + quota;
-      pushActivity("Quota Received", "+" + quota.toLocaleString() + " LEND");
-      saveState();
-      render();
-      const msg = document.getElementById("quotaMsg");
-      msg.classList.remove("err");
-      msg.textContent = "Quota credited: +" + quota.toLocaleString() + " LEND.";
     }
 
     function openTxModal(mode) {
@@ -835,14 +915,15 @@
     }
 
     function openLink() {
-      if (window.Telegram && window.Telegram.WebApp) {
-        window.Telegram.WebApp.openLink(OFFICIAL_URL);
+      if (tg && typeof tg.openLink === "function") {
+        tg.openLink(CONFIG.officialUrl);
       } else {
-        window.open(OFFICIAL_URL, "_blank");
+        window.open(CONFIG.officialUrl, "_blank");
       }
     }
 
     render();
+    scheduleQuotaDelivery();
   </script>
 </body>
 </html>
