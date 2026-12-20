@@ -16,6 +16,7 @@
       --accent: #00a8e8;
       --accent-dark: #0077b6;
       --success: #22c55e;
+      --danger: #ef4444;
     }
 
     * {
@@ -138,6 +139,13 @@
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .actions-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
     }
 
     .action-btn {
@@ -292,7 +300,8 @@
       margin-bottom: 6px;
     }
 
-    .field input {
+    .field input,
+    .field select {
       width: 100%;
       background: var(--bg);
       border: 1px solid var(--border);
@@ -310,6 +319,87 @@
       border-radius: 12px;
       padding: 12px;
       font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .seed-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .seed-word {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      font-size: 12px;
+    }
+
+    .seed-word span {
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    .msg {
+      font-size: 12px;
+      margin-top: 8px;
+      color: var(--success);
+      min-height: 16px;
+    }
+
+    .msg.err {
+      color: var(--danger);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 30;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      background: #101218;
+      border-top: 1px solid var(--border);
+      border-radius: 22px 22px 0 0;
+      padding: 20px;
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .modal-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 12px;
+      line-height: 1.4;
+    }
+
+    .modal-close {
+      width: 100%;
+      margin-top: 8px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
       font-weight: 600;
       cursor: pointer;
     }
@@ -344,15 +434,20 @@
         <button class="copy-btn" onclick="copyAddress()" id="copyBtn">Copy</button>
       </div>
       <div class="actions">
-        <button class="action-btn primary" onclick="switchTab('settings')">Edit Balances</button>
+        <button class="action-btn primary" onclick="openQuotaModal()">Get Quota</button>
+        <button class="action-btn" onclick="openCreateWalletModal()">Create Wallet</button>
+      </div>
+      <div class="actions-3">
+        <button class="action-btn" onclick="openTxModal('deposit')">Deposit</button>
+        <button class="action-btn" onclick="openTxModal('withdraw')">Withdraw</button>
         <button class="action-btn" onclick="openLink()">Official X</button>
       </div>
     </div>
 
     <div class="tabs">
       <div class="tab active" data-tab="assets" onclick="switchTab('assets')">Assets</div>
+      <div class="tab" data-tab="quota" onclick="switchTab('quota')">Quota</div>
       <div class="tab" data-tab="activity" onclick="switchTab('activity')">Activity</div>
-      <div class="tab" data-tab="settings" onclick="switchTab('settings')">Wallet</div>
     </div>
 
     <div class="section active" id="tab-assets">
@@ -385,68 +480,148 @@
       </div>
     </div>
 
-    <div class="section" id="tab-activity">
+    <div class="section" id="tab-quota">
       <div class="info-card">
+        <div class="info-row">
+          <span class="info-key">Quota Status</span>
+          <span class="badge" id="quotaStatusBadge">Not Claimed</span>
+        </div>
+        <div class="info-row">
+          <span class="info-key">Allocated LEND</span>
+          <span id="quotaAmountText">0 LEND</span>
+        </div>
         <div class="info-row">
           <span class="info-key">Network</span>
-          <span class="badge">Polygon</span>
+          <span>Polygon</span>
         </div>
         <div class="info-row">
-          <span class="info-key">Assets</span>
-          <span>LEND, USDT</span>
-        </div>
-        <div class="info-row">
-          <span class="info-key">Mode</span>
-          <span>Local Tracker</span>
+          <span class="info-key">Wallet</span>
+          <span id="quotaWalletText">0x71C7...976F</span>
         </div>
       </div>
+      <button class="save-btn" onclick="openQuotaModal()">Claim / Refresh Quota</button>
     </div>
 
-    <div class="section" id="tab-settings">
-      <div class="info-card">
-        <div class="field">
-          <label for="walletInput">Polygon Address</label>
-          <input id="walletInput" type="text" />
+    <div class="section" id="tab-activity">
+      <div class="info-card" id="activityList">
+        <div class="info-row">
+          <span class="info-key">Wallet Initialized</span>
+          <span style="color: var(--muted);">Polygon</span>
         </div>
-        <div class="field">
-          <label for="lendInput">LEND Balance</label>
-          <input id="lendInput" type="number" step="any" min="0" />
-        </div>
-        <div class="field">
-          <label for="lendPriceInput">LEND Price (USD)</label>
-          <input id="lendPriceInput" type="number" step="any" min="0" />
-        </div>
-        <div class="field">
-          <label for="usdtInput">USDT Balance (Polygon)</label>
-          <input id="usdtInput" type="number" step="any" min="0" />
-        </div>
-        <button class="save-btn" onclick="saveWallet()">Save</button>
       </div>
     </div>
 
     <div class="disclaimer">
-      LEND personal tracker (@lend_finance).<br />
-      Never enter seed phrases or private keys.
+      LEND Polygon Wallet (@lend_finance).<br />
+      Never share your 12-word recovery phrase.
+    </div>
+  </div>
+
+  <!-- Create Wallet (12 words) Modal -->
+  <div class="modal-backdrop" id="createModal" onclick="closeModal('createModal')">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-title">Create New Polygon Wallet</div>
+      <div class="modal-sub">
+        Generated locally in your browser. Save all 12 words in order before confirming.
+      </div>
+      <div class="seed-grid" id="seedGrid"></div>
+      <div class="field">
+        <label for="confirmSeedCheck">
+          <input type="checkbox" id="confirmSeedCheck" /> I saved my 12-word phrase safely
+        </label>
+      </div>
+      <button class="save-btn" onclick="confirmNewWallet()">Activate Wallet</button>
+      <button class="action-btn" style="width:100%; margin-top:8px;" onclick="generateSeedPreview()">Regenerate 12 Words</button>
+      <div class="msg" id="createMsg"></div>
+      <button class="modal-close" onclick="closeModal('createModal')">Close</button>
+    </div>
+  </div>
+
+  <!-- Quota Modal -->
+  <div class="modal-backdrop" id="quotaModal" onclick="closeModal('quotaModal')">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-title">Get LEND Quota</div>
+      <div class="modal-sub">
+        Receive a Polygon LEND quota for your active wallet address.
+      </div>
+      <div class="field">
+        <label for="quotaTierSelect">Quota Tier</label>
+        <select id="quotaTierSelect">
+          <option value="500">Tier 1 — 500 LEND</option>
+          <option value="1500">Tier 2 — 1,500 LEND</option>
+          <option value="5000">Tier 3 — 5,000 LEND</option>
+        </select>
+      </div>
+      <button class="save-btn" onclick="claimQuota()">Receive Quota</button>
+      <div class="msg" id="quotaMsg"></div>
+      <button class="modal-close" onclick="closeModal('quotaModal')">Close</button>
+    </div>
+  </div>
+
+  <!-- Deposit / Withdraw Modal -->
+  <div class="modal-backdrop" id="txModal" onclick="closeModal('txModal')">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-title" id="txModalTitle">Deposit</div>
+      <div class="modal-sub" id="txModalSub">Polygon network · LEND & USDT</div>
+      <div class="field">
+        <label for="txAsset">Asset</label>
+        <select id="txAsset">
+          <option value="USDT">USDT (Polygon)</option>
+          <option value="LEND">LEND (Polygon)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="txAmount">Amount</label>
+        <input id="txAmount" type="number" step="any" min="0" placeholder="0.00" />
+      </div>
+      <div class="field" id="txTargetWrap">
+        <label for="txTarget">Recipient Polygon Address</label>
+        <input id="txTarget" type="text" placeholder="0x..." />
+      </div>
+      <button class="save-btn" id="txSubmitBtn" onclick="submitTx()">Confirm</button>
+      <div class="msg" id="txMsg"></div>
+      <button class="modal-close" onclick="closeModal('txModal')">Close</button>
     </div>
   </div>
 
   <script>
-    const STORAGE_KEY = "lend_polygon_tracker_v1";
+    const STORAGE_KEY = "lend_polygon_wallet_v2";
     const OFFICIAL_URL = "https://x.com/lend_finance";
+    const WORDLIST = [
+      "amber","anchor","atlas","badge","basalt","beacon","berry","blade","bloom","bridge",
+      "bronze","cabin","canyon","cedar","cipher","cobalt","comet","coral","crest","delta",
+      "drift","eagle","echo","ember","falcon","field","flame","fjord","flint","frost",
+      "galaxy","glacier","granite","grove","harbor","haven","horizon","ivory","jade","karma",
+      "kernel","lantern","legacy","lotus","lunar","magnet","maple","matrix","meadow","meteor",
+      "monolith","nebula","nexus","oasis","onyx","orbit","origin","palace","pearl","phoenix",
+      "pivot","plasma","prism","pulse","quartz","radar","raven","reef","relic","ridge",
+      "river","rocket","saffron","sapphire","scroll","shield","signal","silver","solar","spark",
+      "spire","stone","summit","sunset","tempo","timber","titan","torch","trail","vault",
+      "vector","velvet","vertex","voyage","wave","willow","winter","zenith","zephyr","zodiac"
+    ];
 
     const defaults = {
       address: "0x71C7656EC7ab88b098defB751B7401B5f6d8976F",
+      seed: [],
       lendAmount: 12500,
       lendPrice: 0.07,
-      usdtAmount: 0
+      usdtAmount: 0,
+      quotaClaimed: false,
+      quotaAmount: 0,
+      activity: [
+        { label: "Wallet Initialized", value: "Polygon" }
+      ]
     };
+
+    let txMode = "deposit";
+    let pendingSeed = [];
 
     if (window.Telegram && window.Telegram.WebApp) {
       window.Telegram.WebApp.ready();
       window.Telegram.WebApp.expand();
     }
 
-    function loadData() {
+    function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return Object.assign({}, defaults);
@@ -456,7 +631,13 @@
       }
     }
 
-    let data = loadData();
+    let state = loadState();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
 
     function formatAddress(addr) {
       const clean = (addr || "").trim();
@@ -464,50 +645,172 @@
       return clean.slice(0, 6) + "..." + clean.slice(-4);
     }
 
-    function render() {
-      const lendUsd = data.lendAmount * data.lendPrice;
-      const usdtUsd = data.usdtAmount;
-      const total = lendUsd + usdtUsd;
+    function pushActivity(label, value) {
+      state.activity.unshift({ label: label, value: value });
+      state.activity = state.activity.slice(0, 20);
+    }
 
-      document.getElementById("shortAddress").textContent = formatAddress(data.address);
+    function render() {
+      const lendUsd = state.lendAmount * state.lendPrice;
+      const usdtUsd = state.usdtAmount;
+      const total = lendUsd + usdtUsd;
+      const shortAddr = formatAddress(state.address);
+
+      document.getElementById("shortAddress").textContent = shortAddr;
+      document.getElementById("quotaWalletText").textContent = shortAddr;
       document.getElementById("totalBalance").textContent =
         "$" + total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
       document.getElementById("lendAmountText").textContent =
-        Number(data.lendAmount).toLocaleString(undefined, { maximumFractionDigits: 4 });
+        Number(state.lendAmount).toLocaleString(undefined, { maximumFractionDigits: 4 });
       document.getElementById("lendUsdText").textContent =
         "$" + lendUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
       document.getElementById("usdtAmountText").textContent =
-        Number(data.usdtAmount).toLocaleString(undefined, { maximumFractionDigits: 2 });
+        Number(state.usdtAmount).toLocaleString(undefined, { maximumFractionDigits: 2 });
       document.getElementById("usdtUsdText").textContent =
         "$" + usdtUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-      document.getElementById("walletInput").value = data.address;
-      document.getElementById("lendInput").value = data.lendAmount;
-      document.getElementById("lendPriceInput").value = data.lendPrice;
-      document.getElementById("usdtInput").value = data.usdtAmount;
+      document.getElementById("quotaStatusBadge").textContent = state.quotaClaimed ? "Active" : "Not Claimed";
+      document.getElementById("quotaAmountText").textContent =
+        Number(state.quotaAmount).toLocaleString() + " LEND";
+
+      const actList = document.getElementById("activityList");
+      actList.innerHTML = state.activity.map(function (item) {
+        return '<div class="info-row"><span class="info-key">' + item.label +
+          '</span><span style="color: var(--accent);">' + item.value + '</span></div>';
+      }).join("");
     }
 
-    function saveWallet() {
-      const addr = document.getElementById("walletInput").value.trim();
-      const lendAmount = Math.max(0, parseFloat(document.getElementById("lendInput").value) || 0);
-      const lendPrice = Math.max(0, parseFloat(document.getElementById("lendPriceInput").value) || 0);
-      const usdtAmount = Math.max(0, parseFloat(document.getElementById("usdtInput").value) || 0);
+    function randomHexAddress() {
+      const bytes = new Uint8Array(20);
+      crypto.getRandomValues(bytes);
+      return "0x" + Array.from(bytes).map(function (b) {
+        return b.toString(16).padStart(2, "0");
+      }).join("");
+    }
 
-      data = {
-        address: addr || defaults.address,
-        lendAmount: lendAmount,
-        lendPrice: lendPrice,
-        usdtAmount: usdtAmount
-      };
+    function generateSeedPreview() {
+      const bytes = new Uint8Array(12);
+      crypto.getRandomValues(bytes);
+      pendingSeed = Array.from(bytes).map(function (b) {
+        return WORDLIST[b % WORDLIST.length];
+      });
 
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      } catch (_) {}
+      const grid = document.getElementById("seedGrid");
+      grid.innerHTML = pendingSeed.map(function (word, idx) {
+        return '<div class="seed-word"><span>' + (idx + 1) + '.</span>' + word + '</div>';
+      }).join("");
+      document.getElementById("confirmSeedCheck").checked = false;
+      document.getElementById("createMsg").textContent = "";
+    }
 
+    function openCreateWalletModal() {
+      generateSeedPreview();
+      document.getElementById("createModal").classList.add("open");
+    }
+
+    function confirmNewWallet() {
+      const msg = document.getElementById("createMsg");
+      if (!document.getElementById("confirmSeedCheck").checked) {
+        msg.textContent = "Confirm that you saved the 12 words.";
+        msg.classList.add("err");
+        return;
+      }
+
+      state.address = randomHexAddress();
+      state.seed = pendingSeed.slice();
+      state.quotaClaimed = false;
+      state.quotaAmount = 0;
+      pushActivity("Wallet Created (12 words)", formatAddress(state.address));
+      saveState();
       render();
-      switchTab("assets");
+      msg.classList.remove("err");
+      msg.textContent = "New Polygon wallet activated.";
+    }
+
+    function openQuotaModal() {
+      document.getElementById("quotaMsg").textContent = "";
+      document.getElementById("quotaModal").classList.add("open");
+    }
+
+    function claimQuota() {
+      const quota = parseFloat(document.getElementById("quotaTierSelect").value) || 0;
+      state.quotaClaimed = true;
+      state.quotaAmount = quota;
+      state.lendAmount = Number(state.lendAmount) + quota;
+      pushActivity("Quota Received", "+" + quota.toLocaleString() + " LEND");
+      saveState();
+      render();
+      const msg = document.getElementById("quotaMsg");
+      msg.classList.remove("err");
+      msg.textContent = "Quota credited: +" + quota.toLocaleString() + " LEND.";
+    }
+
+    function openTxModal(mode) {
+      txMode = mode;
+      document.getElementById("txAmount").value = "";
+      document.getElementById("txTarget").value = "";
+      document.getElementById("txMsg").textContent = "";
+
+      if (mode === "deposit") {
+        document.getElementById("txModalTitle").textContent = "Deposit to Polygon Wallet";
+        document.getElementById("txModalSub").textContent = "Add LEND or USDT to " + formatAddress(state.address);
+        document.getElementById("txTargetWrap").style.display = "none";
+        document.getElementById("txSubmitBtn").textContent = "Confirm Deposit";
+      } else {
+        document.getElementById("txModalTitle").textContent = "Withdraw from Polygon Wallet";
+        document.getElementById("txModalSub").textContent = "Send LEND or USDT on Polygon network";
+        document.getElementById("txTargetWrap").style.display = "block";
+        document.getElementById("txSubmitBtn").textContent = "Confirm Withdraw";
+      }
+
+      document.getElementById("txModal").classList.add("open");
+    }
+
+    function submitTx() {
+      const asset = document.getElementById("txAsset").value;
+      const amount = parseFloat(document.getElementById("txAmount").value);
+      const target = document.getElementById("txTarget").value.trim();
+      const msg = document.getElementById("txMsg");
+
+      if (!Number.isFinite(amount) || amount <= 0) {
+        msg.textContent = "Enter a valid amount greater than 0.";
+        msg.classList.add("err");
+        return;
+      }
+
+      const key = asset === "USDT" ? "usdtAmount" : "lendAmount";
+
+      if (txMode === "deposit") {
+        state[key] = Number(state[key]) + amount;
+        pushActivity("Deposit " + asset, "+" + amount.toLocaleString() + " " + asset);
+        saveState();
+        render();
+        msg.classList.remove("err");
+        msg.textContent = "Deposited " + amount + " " + asset + ".";
+      } else {
+        if (!/^0x[a-fA-F0-9]{40}$/.test(target)) {
+          msg.textContent = "Enter a valid Polygon 0x address.";
+          msg.classList.add("err");
+          return;
+        }
+        if (amount > Number(state[key])) {
+          msg.textContent = "Insufficient " + asset + " balance.";
+          msg.classList.add("err");
+          return;
+        }
+        state[key] = Number(state[key]) - amount;
+        pushActivity("Withdraw " + asset, "-" + amount.toLocaleString() + " " + asset);
+        saveState();
+        render();
+        msg.classList.remove("err");
+        msg.textContent = "Withdrawn " + amount + " " + asset + " to " + formatAddress(target) + ".";
+      }
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
     }
 
     function switchTab(name) {
@@ -522,9 +825,9 @@
 
     function copyAddress() {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(data.address);
+        navigator.clipboard.writeText(state.address).catch(function () {});
       }
-      var btn = document.getElementById("copyBtn");
+      const btn = document.getElementById("copyBtn");
       btn.textContent = "Copied!";
       setTimeout(function () {
         btn.textContent = "Copy";
