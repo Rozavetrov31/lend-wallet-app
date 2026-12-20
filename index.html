@@ -16,6 +16,7 @@
       --accent: #00a8e8;
       --accent-dark: #0077b6;
       --success: #22c55e;
+      --danger: #ef4444;
     }
 
     * {
@@ -99,10 +100,22 @@
       margin-bottom: 16px;
     }
 
+    .balance-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+
     .balance-label {
       font-size: 12px;
       color: var(--muted);
-      margin-bottom: 6px;
+    }
+
+    .sync-status {
+      font-size: 11px;
+      color: var(--accent);
     }
 
     .balance-value {
@@ -135,6 +148,13 @@
     }
 
     .actions {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .actions-secondary {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 10px;
@@ -261,6 +281,7 @@
       padding: 10px 0;
       border-bottom: 1px solid var(--border);
       font-size: 13px;
+      gap: 10px;
     }
 
     .info-row:last-child {
@@ -280,168 +301,20 @@
       font-weight: 600;
     }
 
+    .notice {
+      background: rgba(0, 168, 232, 0.09);
+      border: 1px solid rgba(0, 168, 232, 0.28);
+      border-radius: 14px;
+      padding: 12px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+      margin-bottom: 12px;
+      display: none;
+    }
+
     .disclaimer {
       font-size: 11px;
       color: var(--muted);
       text-align: center;
-      margin-top: 16px;
-      line-height: 1.4;
-    }
-  </style>
-</head>
-<body>
-  <div class="app">
-    <div class="header">
-      <div class="brand">
-        <div class="logo">L</div>
-        <div class="brand-name">LEND Wallet</div>
-      </div>
-      <div class="network-pill">
-        <span class="dot"></span>
-        <span>Polygon</span>
-      </div>
-    </div>
-
-    <div class="balance-card">
-      <div class="balance-label">Portfolio Value (Read-Only)</div>
-      <div class="balance-value" id="totalBalance">$875.00</div>
-      <div class="address-row">
-        <span id="shortAddress">0x71C7...976F</span>
-        <button class="copy-btn" onclick="copyAddress()" id="copyBtn">Copy</button>
-      </div>
-      <div class="actions">
-        <button class="action-btn primary" onclick="switchTab('allocation')">Allocation</button>
-        <button class="action-btn" onclick="openLink()">Official X</button>
-      </div>
-    </div>
-
-    <div class="tabs">
-      <div class="tab active" data-tab="assets" onclick="switchTab('assets')">Assets</div>
-      <div class="tab" data-tab="allocation" onclick="switchTab('allocation')">Allocation</div>
-      <div class="tab" data-tab="activity" onclick="switchTab('activity')">Activity</div>
-    </div>
-
-    <div class="section active" id="tab-assets">
-      <div class="asset-card">
-        <div class="asset-left">
-          <div class="token-icon">LE</div>
-          <div>
-            <div class="asset-name">LEND</div>
-            <div class="asset-sub">LEND Protocol · Tracked</div>
-          </div>
-        </div>
-        <div class="asset-right">
-          <div class="asset-amount">12,500</div>
-          <div class="asset-usd">$875.00</div>
-        </div>
-      </div>
-
-      <div class="asset-card">
-        <div class="asset-left">
-          <div class="token-icon">PO</div>
-          <div>
-            <div class="asset-name">POL</div>
-            <div class="asset-sub">Polygon</div>
-          </div>
-        </div>
-        <div class="asset-right">
-          <div class="asset-amount">0</div>
-          <div class="asset-usd">$0.00</div>
-        </div>
-      </div>
-
-      <div class="asset-card">
-        <div class="asset-left">
-          <div class="token-icon">US</div>
-          <div>
-            <div class="asset-name">USDC</div>
-            <div class="asset-sub">USD Coin (Polygon)</div>
-          </div>
-        </div>
-        <div class="asset-right">
-          <div class="asset-amount">0</div>
-          <div class="asset-usd">$0.00</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="section" id="tab-allocation">
-      <div class="info-card">
-        <div class="info-row">
-          <span class="info-key">Status</span>
-          <span class="badge">Under Review</span>
-        </div>
-        <div class="info-row">
-          <span class="info-key">Network</span>
-          <span>Polygon (POL)</span>
-        </div>
-        <div class="info-row">
-          <span class="info-key">Limit</span>
-          <span>1 Allocation / Wallet</span>
-        </div>
-        <div class="info-row">
-          <span class="info-key">ETA</span>
-          <span>Within 24 Hours</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="section" id="tab-activity">
-      <div class="info-card">
-        <div class="info-row">
-          <span class="info-key">Allocation Registration</span>
-          <span style="color: var(--muted);">Submitted</span>
-        </div>
-        <div class="info-row">
-          <span class="info-key">Wallet Linked</span>
-          <span style="color: var(--accent);">Polygon</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="disclaimer">
-      Personal LEND prototype (@lend_finance).<br />
-      Never enter seed phrases or private keys here.
-    </div>
-  </div>
-
-  <script>
-    const FULL_ADDRESS = "0x71C7656EC7ab88b098defB751B7401B5f6d8976F";
-    const OFFICIAL_URL = "https://x.com/lend_finance";
-
-    if (window.Telegram && window.Telegram.WebApp) {
-      window.Telegram.WebApp.ready();
-      window.Telegram.WebApp.expand();
-    }
-
-    function switchTab(name) {
-      document.querySelectorAll(".tab").forEach(function (t) {
-        t.classList.toggle("active", t.dataset.tab === name);
-      });
-      document.querySelectorAll(".section").forEach(function (s) {
-        s.classList.remove("active");
-      });
-      document.getElementById("tab-" + name).classList.add("active");
-    }
-
-    function copyAddress() {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(FULL_ADDRESS);
-      }
-      var btn = document.getElementById("copyBtn");
-      btn.textContent = "Copied!";
-      setTimeout(function () {
-        btn.textContent = "Copy";
-      }, 1500);
-    }
-
-    function openLink() {
-      if (window.Telegram && window.Telegram.WebApp) {
-        window.Telegram.WebApp.openLink(OFFICIAL_URL);
-      } else {
-        window.open(OFFICIAL_URL, "_blank");
-      }
-    }
-  </script>
-</body>
-</html>
+      margin-
