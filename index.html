@@ -183,6 +183,10 @@
       margin-bottom: 10px;
     }
 
+    .actions:last-child {
+      margin-bottom: 0;
+    }
+
     .action-btn {
       background: var(--card-2);
       border: 1px solid var(--border);
@@ -322,15 +326,6 @@
       color: var(--muted);
     }
 
-    .badge {
-      background: rgba(34, 197, 94, 0.14);
-      color: var(--success);
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-    }
-
     .seed-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -380,18 +375,6 @@
       border-radius: 12px;
       padding: 10px 12px;
       font-size: 13px;
-    }
-
-    .quota-box {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      font-size: 12px;
-      line-height: 1.5;
-      white-space: pre-line;
-      color: var(--text);
-      margin: 10px 0 12px;
     }
 
     .msg {
@@ -559,18 +542,17 @@
           <button class="copy-btn" onclick="copyAddress()" id="copyBtn">Copy</button>
         </div>
         <div class="actions">
-          <button class="action-btn primary" onclick="openQuotaModal()">Get Quota</button>
-          <button class="action-btn" onclick="openTxModal('deposit')">Deposit</button>
+          <button class="action-btn primary" onclick="openTxModal('deposit')">Deposit</button>
+          <button class="action-btn" onclick="openTxModal('withdraw')">Withdraw</button>
         </div>
         <div class="actions">
-          <button class="action-btn" onclick="openTxModal('withdraw')">Withdraw</button>
+          <button class="action-btn" onclick="openSeedModal()">Recovery Phrase</button>
           <button class="action-btn" onclick="resetWalletFlow()">New / Reset Wallet</button>
         </div>
       </div>
 
       <div class="tabs">
         <div class="tab active" data-tab="assets" onclick="switchTab('assets')">Assets</div>
-        <div class="tab" data-tab="quota" onclick="switchTab('quota')">Quota</div>
         <div class="tab" data-tab="activity" onclick="switchTab('activity')">Activity</div>
       </div>
 
@@ -604,46 +586,14 @@
         </div>
       </div>
 
-      <div class="section" id="tab-quota">
-        <div class="info-card">
-          <div class="info-row">
-            <span class="info-key">Quota Status</span>
-            <span class="badge" id="quotaStatusBadge">Not Requested</span>
-          </div>
-          <div class="info-row">
-            <span class="info-key">Network</span>
-            <span>Polygon</span>
-          </div>
-          <div class="info-row">
-            <span class="info-key">Wallet</span>
-            <span id="quotaWalletText">0x0000...0000</span>
-          </div>
-        </div>
-        <div class="quota-box" id="quotaNoticeTab"></div>
-        <button class="action-btn primary" onclick="openQuotaModal()">Get Quota</button>
-      </div>
-
       <div class="section" id="tab-activity">
         <div class="info-card" id="activityList"></div>
       </div>
-
-      <button class="link-btn" onclick="openSeedModal()">Show 12-word Recovery Phrase</button>
 
       <div class="disclaimer">
         LEND Polygon Wallet (@lend_finance).<br />
         Never share your 12-word recovery phrase.
       </div>
-    </div>
-  </div>
-
-  <!-- Quota Modal -->
-  <div class="modal-backdrop" id="quotaModal" onclick="closeModal('quotaModal')">
-    <div class="modal" onclick="event.stopPropagation()">
-      <div class="modal-title">LEND Listing Quotas</div>
-      <div class="quota-box" id="quotaNoticeModal"></div>
-      <button class="action-btn primary" onclick="requestQuotaNotice()">Confirm Quota Notice</button>
-      <div class="msg" id="quotaMsg"></div>
-      <button class="modal-close" onclick="closeModal('quotaModal')">Close</button>
     </div>
   </div>
 
@@ -684,18 +634,6 @@
   <script>
     const STORAGE_KEY = "lend_non_custodial_v1";
     const LEND_PRICE = 0.07;
-
-    const QUOTA_MESSAGE = [
-      "Subject: Important Information Regarding LEND Listing Quotas",
-      "",
-      "We would like to inform you about the quota requirements for the listing of the LEND token:",
-      "",
-      "Minimum quota volume: 5,000.00 USDT at the rate of 0.07 USDT per LEND",
-      "Maximum quota volume: ,15,000.00 USDT at the rate of 0.052 USDT per LEND",
-      "Intermediate purchase option: from 10,000.00 USDT at the rate of 0.06 USDT per LEND",
-      "",
-      "These quota tiers are applicable for participation in the LEND listing process. Please review them carefully and select the most suitable option."
-    ].join("\n");
 
     const WORDLIST = [
       "amber","anchor","atlas","badge","basalt","beacon","berry","blade","bloom","bridge",
@@ -825,7 +763,6 @@
         seed: draftSeed.slice(),
         lendAmount: 0,
         usdtAmount: 0,
-        quotaRequested: false,
         activity: [{ label: "Wallet Created", value: "0.00 balance" }]
       };
       saveWallet();
@@ -848,7 +785,6 @@
         seed: words,
         lendAmount: 0,
         usdtAmount: 0,
-        quotaRequested: false,
         activity: [{ label: "Wallet Imported", value: "0.00 balance" }]
       };
       saveWallet();
@@ -876,7 +812,6 @@
       const shortAddr = formatAddress(wallet.address);
 
       document.getElementById("shortAddress").textContent = shortAddr;
-      document.getElementById("quotaWalletText").textContent = shortAddr;
       document.getElementById("totalBalance").textContent =
         "$" + total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -890,30 +825,10 @@
       document.getElementById("usdtUsdText").textContent =
         "$" + Number(wallet.usdtAmount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-      document.getElementById("quotaStatusBadge").textContent = wallet.quotaRequested ? "Requested" : "Not Requested";
-      document.getElementById("quotaNoticeTab").textContent = QUOTA_MESSAGE;
-      document.getElementById("quotaNoticeModal").textContent = QUOTA_MESSAGE;
-
       document.getElementById("activityList").innerHTML = wallet.activity.map(function (item) {
         return '<div class="info-row"><span class="info-key">' + item.label +
           '</span><span style="color: var(--accent);">' + item.value + '</span></div>';
       }).join("");
-    }
-
-    function openQuotaModal() {
-      document.getElementById("quotaNoticeModal").textContent = QUOTA_MESSAGE;
-      document.getElementById("quotaMsg").textContent = "";
-      document.getElementById("quotaModal").classList.add("open");
-    }
-
-    function requestQuotaNotice() {
-      wallet.quotaRequested = true;
-      pushActivity("Quota Notice Viewed", "No LEND credited");
-      saveWallet();
-      renderMain();
-      const msg = document.getElementById("quotaMsg");
-      msg.classList.remove("err");
-      msg.textContent = "Quota notice recorded. LEND balance unchanged.";
     }
 
     function openTxModal(mode) {
