@@ -16,6 +16,7 @@
       --accent: #00a8e8;
       --accent-dark: #0077b6;
       --success: #22c55e;
+      --danger: #ef4444;
     }
 
     * {
@@ -99,10 +100,22 @@
       margin-bottom: 16px;
     }
 
+    .balance-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
     .balance-label {
       font-size: 12px;
       color: var(--muted);
-      margin-bottom: 6px;
+    }
+
+    .sync-status {
+      font-size: 11px;
+      color: var(--accent);
     }
 
     .balance-value {
@@ -122,7 +135,7 @@
       padding: 8px 12px;
       font-size: 12px;
       color: var(--muted);
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
 
     .copy-btn {
@@ -136,7 +149,14 @@
 
     .actions {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .actions-secondary {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
       gap: 10px;
     }
 
@@ -262,254 +282,4 @@
     .info-row {
       display: flex;
       justify-content: space-between;
-      align-items: center;
-      padding: 10px 0;
-      border-bottom: 1px solid var(--border);
-      font-size: 13px;
-    }
-
-    .info-row:last-child {
-      border-bottom: none;
-    }
-
-    .info-key {
-      color: var(--muted);
-    }
-
-    .badge {
-      background: rgba(34, 197, 94, 0.14);
-      color: var(--success);
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-    }
-
-    .disclaimer {
-      font-size: 11px;
-      color: var(--muted);
-      text-align: center;
-      margin-top: 16px;
-      line-height: 1.4;
-    }
-
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.72);
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-      z-index: 20;
-    }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    .modal {
-      width: 100%;
-      max-width: 440px;
-      background: #101218;
-      border-top: 1px solid var(--border);
-      border-radius: 22px 22px 0 0;
-      padding: 20px;
-    }
-
-    .modal-title {
-      font-size: 16px;
-      font-weight: 700;
-      margin-bottom: 10px;
-    }
-
-    .modal-box {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      font-size: 12px;
-      word-break: break-all;
-      color: var(--text);
-      margin-bottom: 14px;
-    }
-
-    .modal-close {
-      width: 100%;
-      padding: 12px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--card-2);
-      color: var(--text);
-      font-weight: 600;
-      cursor: pointer;
-    }
-  </style>
-</head>
-<body>
-  <div class="app">
-    <div class="header">
-      <div class="brand">
-        <div class="logo">L</div>
-        <div class="brand-name">LEND Wallet</div>
-      </div>
-      <div class="network-pill">
-        <span class="dot"></span>
-        Polygon
-      </div>
-    </div>
-
-    <div class="balance-card">
-      <div class="balance-label">Total Portfolio Value (Demo / Read-Only)</div>
-      <div class="balance-value" id="totalBalance">$0.00</div>
-      <div class="address-row">
-        <span id="shortAddress">0x0000...0000</span>
-        <button class="copy-btn" onclick="copyAddress()" id="copyBtn">Copy</button>
-      </div>
-      <div class="actions">
-        <button class="action-btn primary" onclick="openReceive()">Receive</button>
-        <button class="action-btn" onclick="switchTab('allocation')">Allocation</button>
-        <button class="action-btn" onclick="openLink()">Official X</button>
-      </div>
-    </div>
-
-    <div class="tabs">
-      <div class="tab active" data-tab="assets" onclick="switchTab('assets')">Assets</div>
-      <div class="tab" data-tab="allocation" onclick="switchTab('allocation')">Allocation</div>
-      <div class="tab" data-tab="activity" onclick="switchTab('activity')">Activity</div>
-    </div>
-
-    <div class="section active" id="tab-assets"></div>
-
-    <div class="section" id="tab-allocation">
-      <div class="info-card">
-        <div class="info-row">
-          <span class="info-key">Status</span>
-          <span class="badge" id="allocStatus">Under Review</span>
-        </div>
-        <div class="info-row">
-          <span class="info-key">Network</span>
-          <span>Polygon (POL)</span>
-        </div>
-        <div class="info-row">
-          <span class="info-key">Limit</span>
-          <span>1 Allocation / Wallet</span>
-        </div>
-        <div class="info-row">
-          <span class="info-key">ETA</span>
-          <span>Within 24 Hours</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="section" id="tab-activity">
-      <div class="info-card">
-        <div class="info-row">
-          <span class="info-key">Allocation Registration</span>
-          <span style="color: var(--muted);">Submitted</span>
-        </div>
-        <div class="info-row">
-          <span class="info-key">Wallet Linked</span>
-          <span style="color: var(--accent);">Polygon</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="disclaimer">
-      Personal read-only prototype for LEND (@lend_finance).<br />
-      Never enter seed phrases or private keys here.
-    </div>
-  </div>
-
-  <div class="modal-backdrop" id="receiveModal" onclick="closeReceive(event)">
-    <div class="modal" onclick="event.stopPropagation()">
-      <div class="modal-title">Receive on Polygon Network</div>
-      <div class="modal-box" id="fullAddress"></div>
-      <button class="action-btn primary" style="width:100%; margin-bottom:8px;" onclick="copyAddress()">Copy Address</button>
-      <button class="modal-close" onclick="closeReceive()">Close</button>
-    </div>
-  </div>
-
-  <script>
-    // === НАСТРОЙКИ (меняй здесь под себя) ===
-    const CONFIG = {
-      wallet: "0x71C7656EC7ab88b098defB751B7401B5f6d8976F",
-      status: "Under Review",
-      officialUrl: "https://x.com/lend_finance",
-      assets: [
-        { symbol: "LEND", name: "LEND Protocol", amount: 12500, price: 0.07 },
-        { symbol: "POL", name: "Polygon", amount: 450, price: 0.42 },
-        { symbol: "USDC", name: "USD Coin", amount: 1500, price: 1.00 }
-      ]
-    };
-
-    // Telegram WebApp integration
-    if (window.Telegram && window.Telegram.WebApp) {
-      window.Telegram.WebApp.ready();
-      window.Telegram.WebApp.expand();
-    }
-
-    const shortAddr = CONFIG.wallet.slice(0, 6) + "..." + CONFIG.wallet.slice(-4);
-    document.getElementById("shortAddress").textContent = shortAddr;
-    document.getElementById("fullAddress").textContent = CONFIG.wallet;
-    document.getElementById("allocStatus").textContent = CONFIG.status;
-
-    const assetsEl = document.getElementById("tab-assets");
-    let total = 0;
-
-    CONFIG.assets.forEach(a => {
-      const usd = a.amount * a.price;
-      total += usd;
-      assetsEl.innerHTML += `
-        <div class="asset-card">
-          <div class="asset-left">
-            <div class="token-icon">${a.symbol.slice(0, 2)}</div>
-            <div>
-              <div class="asset-name">${a.symbol}</div>
-              <div class="asset-sub">${a.name}</div>
-            </div>
-          </div>
-          <div class="asset-right">
-            <div class="asset-amount">${a.amount.toLocaleString()}</div>
-            <div class="asset-usd">$${usd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-          </div>
-        </div>
-      `;
-    });
-
-    document.getElementById("totalBalance").textContent =
-      "$" + total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-    function switchTab(name) {
-      document.querySelectorAll(".tab").forEach(t => {
-        t.classList.toggle("active", t.dataset.tab === name);
-      });
-      document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
-      document.getElementById("tab-" + name).classList.add("active");
-    }
-
-    function copyAddress() {
-      navigator.clipboard.writeText(CONFIG.wallet).then(() => {
-        const btn = document.getElementById("copyBtn");
-        btn.textContent = "Copied!";
-        setTimeout(() => (btn.textContent = "Copy"), 1500);
-      });
-    }
-
-    function openReceive() {
-      document.getElementById("receiveModal").classList.add("open");
-    }
-
-    function closeReceive() {
-      document.getElementById("receiveModal").classList.remove("open");
-    }
-
-    function openLink() {
-      if (window.Telegram && window.Telegram.WebApp) {
-        window.Telegram.WebApp.openLink(CONFIG.officialUrl);
-      } else {
-        window.open(CONFIG.officialUrl, "_blank");
-      }
-    }
-  </script>
-</body>
-</html>
+      align-
