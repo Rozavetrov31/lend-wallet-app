@@ -111,6 +111,9 @@
     .asset-amount.in { color: var(--success); }
     .asset-amount.out { color: var(--text); }
     .asset-usd { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .chg-pos { color: var(--success); font-weight: 600; }
+    .chg-neg { color: var(--danger); font-weight: 600; }
+    .chg-flat { color: var(--muted); }
 
     .info-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 10px; }
     .info-row {
@@ -163,38 +166,19 @@
     }
     .disclaimer { font-size: 11px; color: var(--muted); text-align: center; margin-top: 16px; line-height: 1.4; }
 
-    .action-btn,
-    .tab,
-    .asset-card,
-    .tx-card,
-    .x-banner {
+    .action-btn, .tab, .asset-card, .tx-card, .x-banner {
       transition: transform 0.14s ease, border-color 0.18s ease, background 0.18s ease;
     }
-    .action-btn:active,
-    .tab:active,
-    .tx-card:active {
-      transform: scale(0.98);
-    }
+    .action-btn:active, .tab:active, .tx-card:active { transform: scale(0.98); }
 
-    @keyframes fadeSlideUp {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes modalPop {
-      from { opacity: 0; transform: translateY(24px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
+    @keyframes fadeSlideUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes modalPop { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
     @keyframes pulseDot {
       0%, 100% { transform: scale(1); opacity: 1; }
       50% { transform: scale(1.35); opacity: 0.55; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .screen.active,
-      .section.active,
-      .modal-backdrop.open .modal,
-      .dot.syncing {
-        animation: none;
-      }
+      .screen.active, .section.active, .modal-backdrop.open .modal, .dot.syncing { animation: none; }
     }
   </style>
 </head>
@@ -317,7 +301,7 @@
             <div class="token-icon" id="icon-pol"></div>
             <div>
               <div class="asset-name">POL</div>
-              <div class="asset-sub">Polygon Gas Token</div>
+              <div class="asset-sub" id="polMetaText">Polygon Gas Token · $0.00</div>
             </div>
           </div>
           <div class="asset-right">
@@ -331,7 +315,7 @@
             <div class="token-icon" id="icon-usdt"></div>
             <div>
               <div class="asset-name">USDT</div>
-              <div class="asset-sub">Tether · Polygon</div>
+              <div class="asset-sub" id="usdtMetaText">Tether · Polygon · $1.00</div>
             </div>
           </div>
           <div class="asset-right">
@@ -345,7 +329,7 @@
             <div class="token-icon" id="icon-lend"></div>
             <div>
               <div class="asset-name">LEND</div>
-              <div class="asset-sub" id="lendSubText">LEND · Polygon</div>
+              <div class="asset-sub" id="lendSubText">LEND · Polygon · Fixed $0.07</div>
             </div>
           </div>
           <div class="asset-right">
@@ -454,6 +438,7 @@
   <script>
     const CONFIG = {
       storageKey: "lend_noncustodial_polygon_v3",
+      priceCacheKey: "lend_market_prices_v1",
       officialXUrl: "https://x.com/lend_finance",
       polygonRpc: "https://polygon-bor-rpc.publicnode.com",
       explorerApiBase: "https://api.etherscan.io/v2/api",
@@ -462,7 +447,12 @@
       explorerWebBase: "https://polygonscan.com",
       usdtContract: "0xc2132D05D31c914a87C6611C10748AEb04B58e8F",
       lendContract: "0x11db84f404c0fd7c30577a7673a7dd39d95b4b85",
-      prices: { POL: 0.42, USDT: 1.0, LEND: 0.07 }
+      fixedPrices: { LEND: 0.07 },
+      fallbackMarket: {
+        POL: { usd: 0.42, change24h: 0 },
+        USDT: { usd: 1.0, change24h: 0 }
+      },
+      priceRefreshMs: 60000
     };
 
     const ERC20_ABI = [
@@ -484,6 +474,7 @@
 
     const provider = new ethers.JsonRpcProvider(CONFIG.polygonRpc);
     let stored = loadStored();
+    let marketPrices = loadCachedPrices();
     let draftPhrase = "";
     let draftWords = [];
     let verifyIndices = [];
@@ -498,6 +489,85 @@
 
     function saveStored() {
       try { localStorage.setItem(CONFIG.storageKey, JSON.stringify(stored)); } catch (_) {}
+    }
+
+    function loadCachedPrices() {
+      try {
+        const raw = localStorage.getItem(CONFIG.priceCacheKey);
+        const parsed = raw ? JSON.parse(raw) : null;
+        return {
+          POL: (parsed && parsed.POL) || Object.assign({}, CONFIG.fallbackMarket.POL),
+          USDT: (parsed && parsed.USDT) || Object.assign({}, CONFIG.fallbackMarket.USDT),
+          updatedAt: (parsed && parsed.updatedAt) || 0
+        };
+      } catch (_) {
+        return {
+          POL: Object.assign({}, CONFIG.fallbackMarket.POL),
+          USDT: Object.assign({}, CONFIG.fallbackMarket.USDT),
+          updatedAt: 0
+        };
+      }
+    }
+
+    function saveCachedPrices() {
+      try { localStorage.setItem(CONFIG.priceCacheKey, JSON.stringify(marketPrices)); } catch (_) {}
+    }
+
+    function formatChangeBadge(change) {
+      if (typeof change !== "number" || Number.isNaN(change)) {
+        return '<span class="chg-flat">0.0%</span>';
+      }
+      const sign = change > 0 ? "+" : "";
+      const cls = change > 0.01 ? "chg-pos" : (change < -0.01 ? "chg-neg" : "chg-flat");
+      return '<span class="' + cls + '">' + sign + change.toFixed(2) + '%</span>';
+    }
+
+    async function refreshMarketPrices(force) {
+      const now = Date.now();
+      if (!force && marketPrices.updatedAt && (now - marketPrices.updatedAt) < CONFIG.priceRefreshMs) {
+        return;
+      }
+
+      try {
+        const cgUrl = "https://api.coingecko.com/api/v3/simple/price?ids=polygon-ecosystem-token,tether&vs_currencies=usd&include_24hr_change=true";
+        const res = await fetch(cgUrl, { cache: "no-store" });
+        if (!res.ok) throw new Error("CoinGecko HTTP " + res.status);
+        const data = await res.json();
+
+        const polData = data["polygon-ecosystem-token"];
+        const usdtData = data.tether;
+        if (polData && typeof polData.usd === "number") {
+          marketPrices.POL = {
+            usd: polData.usd,
+            change24h: typeof polData.usd_24h_change === "number" ? polData.usd_24h_change : 0
+          };
+        }
+        if (usdtData && typeof usdtData.usd === "number") {
+          marketPrices.USDT = {
+            usd: usdtData.usd,
+            change24h: typeof usdtData.usd_24h_change === "number" ? usdtData.usd_24h_change : 0
+          };
+        }
+        marketPrices.updatedAt = now;
+        saveCachedPrices();
+        renderMain();
+        return;
+      } catch (_) {}
+
+      try {
+        const res = await fetch("https://api.binance.com/api/v3/ticker/24hr?symbol=POLUSDT", { cache: "no-store" });
+        if (!res.ok) throw new Error("Binance HTTP " + res.status);
+        const ticker = await res.json();
+        const lastPrice = Number(ticker.lastPrice);
+        const pct = Number(ticker.priceChangePercent);
+        if (lastPrice > 0) {
+          marketPrices.POL = { usd: lastPrice, change24h: Number.isFinite(pct) ? pct : 0 };
+          marketPrices.USDT = Object.assign({}, CONFIG.fallbackMarket.USDT);
+          marketPrices.updatedAt = now;
+          saveCachedPrices();
+          renderMain();
+        }
+      } catch (_) {}
     }
 
     function showScreen(name) {
@@ -739,6 +809,7 @@
     }
 
     function refreshAll() {
+      refreshMarketPrices(true);
       refreshOnChainBalances();
       refreshTxHistory();
     }
@@ -908,9 +979,15 @@
     function renderMain() {
       if (!stored) return;
       const b = stored.balances || { pol: 0, usdt: 0, lend: 0 };
-      const polUsd = b.pol * CONFIG.prices.POL;
-      const usdtUsd = b.usdt * CONFIG.prices.USDT;
-      const lendUsd = b.lend * CONFIG.prices.LEND;
+      const polPrice = marketPrices.POL ? marketPrices.POL.usd : CONFIG.fallbackMarket.POL.usd;
+      const polChange = marketPrices.POL ? marketPrices.POL.change24h : 0;
+      const usdtPrice = marketPrices.USDT ? marketPrices.USDT.usd : CONFIG.fallbackMarket.USDT.usd;
+      const usdtChange = marketPrices.USDT ? marketPrices.USDT.change24h : 0;
+      const lendPrice = CONFIG.fixedPrices.LEND;
+
+      const polUsd = b.pol * polPrice;
+      const usdtUsd = b.usdt * usdtPrice;
+      const lendUsd = b.lend * lendPrice;
 
       let customTotalUsd = 0;
       const customHtml = (stored.customTokens || []).map(function (t) {
@@ -941,15 +1018,20 @@
       document.getElementById("totalBalance").textContent =
         "$" + total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+      document.getElementById("polMetaText").innerHTML =
+        "Polygon Gas Token · $" + polPrice.toFixed(polPrice < 1 ? 4 : 2) + " · " + formatChangeBadge(polChange);
       document.getElementById("polAmountText").textContent = b.pol.toLocaleString(undefined, { maximumFractionDigits: 5 });
       document.getElementById("polUsdText").textContent = "$" + polUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+      document.getElementById("usdtMetaText").innerHTML =
+        "Tether · Polygon · $" + usdtPrice.toFixed(2) + " · " + formatChangeBadge(usdtChange);
       document.getElementById("usdtAmountText").textContent = b.usdt.toLocaleString(undefined, { maximumFractionDigits: 2 });
       document.getElementById("usdtUsdText").textContent = "$" + usdtUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+      document.getElementById("lendSubText").textContent =
+        CONFIG.lendContract ? "LEND · Polygon · Fixed $" + lendPrice.toFixed(2) : "LEND · Contract not set";
       document.getElementById("lendAmountText").textContent = b.lend.toLocaleString(undefined, { maximumFractionDigits: 4 });
       document.getElementById("lendUsdText").textContent = "$" + lendUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      document.getElementById("lendSubText").textContent = CONFIG.lendContract ? "LEND · Polygon" : "LEND · Contract not set";
 
       renderActivityList();
     }
@@ -1064,9 +1146,12 @@
       renderMain();
       syncSendSelect();
       showScreen("main");
+      refreshMarketPrices(false);
       refreshAll();
+      setInterval(function () { refreshMarketPrices(true); }, CONFIG.priceRefreshMs);
     } else {
       showScreen("welcome");
+      refreshMarketPrices(false);
     }
   </script>
 </body>
