@@ -24,7 +24,7 @@
     body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; justify-content: center; }
     .app { width: 100%; max-width: 440px; padding: 16px 16px 90px; }
     .screen { display: none; }
-    .screen.active { display: block; }
+    .screen.active { display: block; animation: fadeSlideUp 0.22s ease-out; }
 
     .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
     .brand { display: flex; align-items: center; gap: 10px; }
@@ -38,6 +38,7 @@
       font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px;
     }
     .dot { width: 7px; height: 7px; border-radius: 50%; background: #8247e5; }
+    .dot.syncing { animation: pulseDot 1.1s ease-in-out infinite; }
 
     .x-banner {
       background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px 14px;
@@ -90,7 +91,7 @@
     .tab.active { color: var(--text); border-color: var(--accent); background: rgba(0, 168, 232, 0.12); }
 
     .section { display: none; }
-    .section.active { display: block; }
+    .section.active { display: block; animation: fadeSlideUp 0.22s ease-out; }
 
     .asset-card, .tx-card {
       background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px;
@@ -154,12 +155,47 @@
       width: 100%; max-width: 440px; background: #101218; border-top: 1px solid var(--border);
       border-radius: 22px 22px 0 0; padding: 20px; max-height: 85vh; overflow-y: auto;
     }
+    .modal-backdrop.open .modal { animation: modalPop 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
     .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
     .modal-close {
       width: 100%; margin-top: 8px; padding: 12px; border-radius: 12px;
       border: 1px solid var(--border); background: var(--card-2); color: var(--text); font-weight: 600; cursor: pointer;
     }
     .disclaimer { font-size: 11px; color: var(--muted); text-align: center; margin-top: 16px; line-height: 1.4; }
+
+    .action-btn,
+    .tab,
+    .asset-card,
+    .tx-card,
+    .x-banner {
+      transition: transform 0.14s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+    .action-btn:active,
+    .tab:active,
+    .tx-card:active {
+      transform: scale(0.98);
+    }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes modalPop {
+      from { opacity: 0; transform: translateY(24px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.55; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .screen.active,
+      .section.active,
+      .modal-backdrop.open .modal,
+      .dot.syncing {
+        animation: none;
+      }
+    }
   </style>
 </head>
 <body>
@@ -494,8 +530,10 @@
 
     function setSyncStatus(text, isErr) {
       const el = document.getElementById("syncStatus");
+      const dot = document.querySelector(".dot");
       el.textContent = text;
       el.style.color = isErr ? "var(--danger)" : "var(--accent)";
+      if (dot) dot.classList.toggle("syncing", text === "Syncing...");
     }
 
     function startCreateFlow() {
