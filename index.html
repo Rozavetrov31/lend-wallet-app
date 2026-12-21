@@ -101,7 +101,7 @@
     .asset-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
     .token-icon {
       width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-      background: #141923; border: 1px solid var(--border); flex-shrink: 0; font-size: 12px; font-weight: 700;
+      background: #141923; border: 1px solid var(--border); flex-shrink: 0; font-size: 11px; font-weight: 700;
     }
     .asset-name { font-size: 14px; font-weight: 600; }
     .asset-sub { font-size: 12px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -317,6 +317,9 @@
             <div class="asset-usd" id="lendUsdText">$0.00</div>
           </div>
         </div>
+
+        <div id="customTokensList"></div>
+        <button class="action-btn" style="margin-top:4px;" onclick="openAddTokenModal()">+ Add Token Contract</button>
       </div>
 
       <div class="section" id="tab-activity">
@@ -337,7 +340,7 @@
     <div class="modal" onclick="event.stopPropagation()">
       <div class="modal-title">Receive on Polygon Network</div>
       <div class="hero-sub" style="margin-bottom:6px;">
-        Send only <b>POL</b>, <b>USDT (Polygon)</b>, or <b>LEND (Polygon)</b> to this address.
+        Send only <b>POL</b>, <b>USDT (Polygon)</b>, <b>LEND (Polygon)</b>, or added ERC-20 tokens to this address.
       </div>
       <div class="addr-box" id="depositAddressBox"></div>
       <div class="stack">
@@ -374,6 +377,24 @@
     </div>
   </div>
 
+  <!-- Add Custom Token Modal -->
+  <div class="modal-backdrop" id="addTokenModal" onclick="closeModal('addTokenModal')">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-title">Add Polygon Token (ERC-20)</div>
+      <div class="field">
+        <label for="customTokenAddr">Contract Address (Polygon)</label>
+        <input id="customTokenAddr" type="text" placeholder="0x..." />
+      </div>
+      <div class="field">
+        <label for="customTokenPrice">Price in USD (optional, for portfolio value)</label>
+        <input id="customTokenPrice" type="number" step="any" min="0" placeholder="0.00" />
+      </div>
+      <button class="action-btn primary" id="addTokenBtn" onclick="addCustomToken()">Import Token</button>
+      <div class="msg" id="addTokenMsg"></div>
+      <button class="modal-close" onclick="closeModal('addTokenModal')">Close</button>
+    </div>
+  </div>
+
   <!-- Tx Details Modal -->
   <div class="modal-backdrop" id="txDetailModal" onclick="closeModal('txDetailModal')">
     <div class="modal" onclick="event.stopPropagation()">
@@ -396,21 +417,23 @@
 
   <script>
     const CONFIG = {
-      storageKey: "lend_noncustodial_polygon_v2",
+      storageKey: "lend_noncustodial_polygon_v3",
       officialXUrl: "https://x.com/lend_finance",
       polygonRpc: "https://polygon-bor-rpc.publicnode.com",
       explorerApiBase: "https://api.etherscan.io/v2/api",
       chainId: 137,
-      explorerApiKey: "", // Бесплатный ключ Etherscan V2 для chainid=137 (Polygon)
+      explorerApiKey: "",
       explorerWebBase: "https://polygonscan.com",
       usdtContract: "0xc2132D05D31c914a87C6611C10748AEb04B58e8F",
-      lendContract: "",
+      lendContract: "0x11db84f404c0fd7c30577a7673a7dd39d95b4b85",
       prices: { POL: 0.42, USDT: 1.0, LEND: 0.07 }
     };
 
     const ERC20_ABI = [
       "function balanceOf(address owner) view returns (uint256)",
       "function decimals() view returns (uint8)",
+      "function symbol() view returns (string)",
+      "function name() view returns (string)",
       "function transfer(address to, uint256 amount) returns (bool)"
     ];
 
@@ -519,9 +542,10 @@
         }
       }
       const w = ethers.Wallet.fromPhrase(draftPhrase);
-      stored = { address: w.address, phrase: draftPhrase, balances: { pol: 0, usdt: 0, lend: 0 }, localTxs: [] };
+      stored = { address: w.address, phrase: draftPhrase, balances: { pol: 0, usdt: 0, lend: 0 }, customTokens: [], localTxs: [] };
       saveStored();
       renderMain();
+      syncSendSelect();
       showScreen("main");
       refreshAll();
     }
@@ -531,9 +555,10 @@
       const raw = (document.getElementById("importSeedInput").value || "").trim().replace(/\s+/g, " ").toLowerCase();
       try {
         const w = ethers.Wallet.fromPhrase(raw);
-        stored = { address: w.address, phrase: raw, balances: { pol: 0, usdt: 0, lend: 0 }, localTxs: [] };
+        stored = { address: w.address, phrase: raw, balances: { pol: 0, usdt: 0, lend: 0 }, customTokens: [], localTxs: [] };
         saveStored();
         renderMain();
+        syncSendSelect();
         showScreen("main");
         refreshAll();
       } catch (_) {
@@ -566,6 +591,17 @@
           const decimals = await lend.decimals();
           const lendRaw = await lend.balanceOf(stored.address);
           lendBal = Number(ethers.formatUnits(lendRaw, decimals));
+        }
+
+        if (stored.customTokens && stored.customTokens.length) {
+          for (let i = 0; i < stored.customTokens.length; i++) {
+            const t = stored.customTokens[i];
+            try {
+              const c = new ethers.Contract(t.address, ERC20_ABI, provider);
+              const raw = await c.balanceOf(stored.address);
+              t.balance = Number(ethers.formatUnits(raw, t.decimals));
+            } catch (_) {}
+          }
         }
 
         stored.balances = { pol: pol, usdt: usdtBal, lend: lendBal };
@@ -739,13 +775,128 @@
       document.getElementById("icon-lend").innerHTML = TOKEN_SVGS.LEND;
     }
 
+    function openAddTokenModal() {
+      document.getElementById("customTokenAddr").value = "";
+      document.getElementById("customTokenPrice").value = "";
+      const msg = document.getElementById("addTokenMsg");
+      msg.textContent = "";
+      msg.classList.remove("err");
+      document.getElementById("addTokenModal").classList.add("open");
+    }
+
+    async function addCustomToken() {
+      const addr = (document.getElementById("customTokenAddr").value || "").trim();
+      const priceInput = (document.getElementById("customTokenPrice").value || "").trim();
+      const msg = document.getElementById("addTokenMsg");
+      const btn = document.getElementById("addTokenBtn");
+
+      msg.classList.remove("err");
+      if (!ethers.isAddress(addr)) {
+        msg.classList.add("err");
+        msg.textContent = "Invalid Polygon contract address.";
+        return;
+      }
+
+      stored.customTokens = stored.customTokens || [];
+      const lower = addr.toLowerCase();
+      const exists = stored.customTokens.some(function (t) { return t.address.toLowerCase() === lower; });
+      if (
+        exists ||
+        lower === CONFIG.usdtContract.toLowerCase() ||
+        (CONFIG.lendContract && lower === CONFIG.lendContract.toLowerCase())
+      ) {
+        msg.classList.add("err");
+        msg.textContent = "This token is already added.";
+        return;
+      }
+
+      try {
+        btn.disabled = true;
+        msg.textContent = "Reading contract on Polygon...";
+        const contract = new ethers.Contract(addr, ERC20_ABI, provider);
+        const results = await Promise.all([
+          contract.symbol(),
+          contract.decimals(),
+          contract.balanceOf(stored.address)
+        ]);
+        const symbol = results[0];
+        const decimals = Number(results[1]);
+        const balance = Number(ethers.formatUnits(results[2], decimals));
+        const price = priceInput ? Number(priceInput) : 0;
+
+        stored.customTokens.push({
+          address: addr,
+          symbol: symbol,
+          decimals: decimals,
+          price: price,
+          balance: balance
+        });
+        saveStored();
+        renderMain();
+        syncSendSelect();
+        msg.textContent = "Added " + symbol + "! Balance: " + balance;
+      } catch (_) {
+        msg.classList.add("err");
+        msg.textContent = "Could not read ERC-20 contract on Polygon.";
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function removeCustomToken(addr) {
+      if (!stored || !stored.customTokens) return;
+      stored.customTokens = stored.customTokens.filter(function (t) {
+        return t.address.toLowerCase() !== addr.toLowerCase();
+      });
+      saveStored();
+      renderMain();
+      syncSendSelect();
+    }
+
+    function syncSendSelect() {
+      const select = document.getElementById("sendAsset");
+      if (!select) return;
+      const base = [
+        '<option value="USDT">USDT (Polygon)</option>',
+        '<option value="POL">POL (Polygon)</option>',
+        '<option value="LEND">LEND (Polygon)</option>'
+      ];
+      (stored && stored.customTokens ? stored.customTokens : []).forEach(function (t) {
+        base.push('<option value="CUSTOM:' + t.address + '">' + t.symbol + ' (Custom)</option>');
+      });
+      select.innerHTML = base.join("");
+    }
+
     function renderMain() {
       if (!stored) return;
       const b = stored.balances || { pol: 0, usdt: 0, lend: 0 };
       const polUsd = b.pol * CONFIG.prices.POL;
       const usdtUsd = b.usdt * CONFIG.prices.USDT;
       const lendUsd = b.lend * CONFIG.prices.LEND;
-      const total = polUsd + usdtUsd + lendUsd;
+
+      let customTotalUsd = 0;
+      const customHtml = (stored.customTokens || []).map(function (t) {
+        const usd = (t.balance || 0) * (t.price || 0);
+        customTotalUsd += usd;
+        return (
+          '<div class="asset-card">' +
+            '<div class="asset-left">' +
+              '<div class="token-icon">' + String(t.symbol || "TKN").slice(0, 4) + '</div>' +
+              '<div>' +
+                '<div class="asset-name">' + t.symbol + '</div>' +
+                '<div class="asset-sub">' + formatAddress(t.address) + ' · <span style="color:var(--danger);cursor:pointer;" onclick="removeCustomToken(\'' + t.address + '\')">Remove</span></div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="asset-right">' +
+              '<div class="asset-amount">' + (t.balance || 0).toLocaleString(undefined, { maximumFractionDigits: 4 }) + '</div>' +
+              '<div class="asset-usd">$' + usd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</div>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join("");
+      document.getElementById("customTokensList").innerHTML = customHtml;
+
+      const total = polUsd + usdtUsd + lendUsd + customTotalUsd;
 
       document.getElementById("shortAddress").textContent = formatAddress(stored.address);
       document.getElementById("depositAddressBox").textContent = stored.address;
@@ -767,6 +918,7 @@
 
     function openDepositModal() { document.getElementById("depositModal").classList.add("open"); }
     function openSendModal() {
+      syncSendSelect();
       document.getElementById("sendMsg").textContent = "";
       document.getElementById("sendMsg").classList.remove("err");
       document.getElementById("sendModal").classList.add("open");
@@ -796,12 +948,22 @@
         msg.textContent = "Signing & broadcasting...";
         const signer = ethers.Wallet.fromPhrase(stored.phrase).connect(provider);
         let tx;
+        let symbolLabel = asset;
 
         if (asset === "POL") {
           tx = await signer.sendTransaction({ to: to, value: ethers.parseEther(amountStr) });
         } else if (asset === "USDT") {
           const usdt = new ethers.Contract(CONFIG.usdtContract, ERC20_ABI, signer);
           tx = await usdt.transfer(to, ethers.parseUnits(amountStr, 6));
+        } else if (asset.startsWith("CUSTOM:")) {
+          const tokenAddr = asset.replace("CUSTOM:", "");
+          const tokenObj = (stored.customTokens || []).find(function (t) {
+            return t.address.toLowerCase() === tokenAddr.toLowerCase();
+          });
+          if (!tokenObj) throw new Error("Custom token not found.");
+          symbolLabel = tokenObj.symbol;
+          const contract = new ethers.Contract(tokenObj.address, ERC20_ABI, signer);
+          tx = await contract.transfer(to, ethers.parseUnits(amountStr, tokenObj.decimals));
         } else {
           if (!CONFIG.lendContract) throw new Error("LEND contract address is not configured.");
           const lend = new ethers.Contract(CONFIG.lendContract, ERC20_ABI, signer);
@@ -812,7 +974,7 @@
         stored.localTxs = stored.localTxs || [];
         stored.localTxs.unshift({
           hash: tx.hash,
-          symbol: asset,
+          symbol: symbolLabel,
           amount: Number(amountStr),
           direction: "OUT",
           from: stored.address,
@@ -862,6 +1024,7 @@
     renderIcons();
     if (stored && stored.address) {
       renderMain();
+      syncSendSelect();
       showScreen("main");
       refreshAll();
     } else {
