@@ -326,6 +326,20 @@
 
         <div class="asset-card">
           <div class="asset-left">
+            <div class="token-icon" id="icon-usdc"></div>
+            <div>
+              <div class="asset-name">USDC</div>
+              <div class="asset-sub" id="usdcMetaText">USD Coin · Polygon · $1.00</div>
+            </div>
+          </div>
+          <div class="asset-right">
+            <div class="asset-amount" id="usdcAmountText">0</div>
+            <div class="asset-usd" id="usdcUsdText">$0.00</div>
+          </div>
+        </div>
+
+        <div class="asset-card">
+          <div class="asset-left">
             <div class="token-icon" id="icon-lend"></div>
             <div>
               <div class="asset-name">LEND</div>
@@ -360,7 +374,7 @@
     <div class="modal" onclick="event.stopPropagation()">
       <div class="modal-title">Receive on Polygon Network</div>
       <div class="hero-sub" style="margin-bottom:6px;">
-        Send only <b>POL</b>, <b>USDT (Polygon)</b>, <b>LEND (Polygon)</b>, or added ERC-20 tokens to this address.
+        Send only <b>POL</b>, <b>USDT (Polygon)</b>, <b>USDC (Polygon)</b>, <b>LEND (Polygon)</b>, or added ERC-20 tokens to this address.
       </div>
       <div class="addr-box" id="depositAddressBox"></div>
       <div class="stack">
@@ -379,6 +393,7 @@
         <label for="sendAsset">Asset</label>
         <select id="sendAsset">
           <option value="USDT">USDT (Polygon)</option>
+          <option value="USDC">USDC (Polygon)</option>
           <option value="POL">POL (Polygon)</option>
           <option value="LEND">LEND (Polygon)</option>
         </select>
@@ -438,7 +453,7 @@
   <script>
     const CONFIG = {
       storageKey: "lend_noncustodial_polygon_v3",
-      priceCacheKey: "lend_market_prices_v1",
+      priceCacheKey: "lend_market_prices_v2",
       officialXUrl: "https://x.com/lend_finance",
       polygonRpc: "https://polygon-bor-rpc.publicnode.com",
       explorerApiBase: "https://api.etherscan.io/v2/api",
@@ -446,11 +461,13 @@
       explorerApiKey: "",
       explorerWebBase: "https://polygonscan.com",
       usdtContract: "0xc2132D05D31c914a87C6611C10748AEb04B58e8F",
+      usdcContract: "0x9f9b2a404e13463bcb57e041941add81aff4324c",
       lendContract: "0x11db84f404c0fd7c30577a7673a7dd39d95b4b85",
       fixedPrices: { LEND: 0.07 },
       fallbackMarket: {
         POL: { usd: 0.42, change24h: 0 },
-        USDT: { usd: 1.0, change24h: 0 }
+        USDT: { usd: 1.0, change24h: 0 },
+        USDC: { usd: 1.0, change24h: 0 }
       },
       priceRefreshMs: 60000
     };
@@ -466,6 +483,7 @@
     const TOKEN_SVGS = {
       LEND: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#00a8e8" fill-opacity="0.16"/><path d="M8 7h3v8h6v2H8V7z" fill="#00a8e8"/></svg>',
       USDT: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#26a17b"/><path d="M7.5 7.5h9v2h-3.4v1.7c2.4.2 4.1.8 4.1 1.5s-1.7 1.3-4.1 1.5V18h-2.2v-3.8c-2.4-.2-4.1-.8-4.1-1.5s1.7-1.3 4.1-1.5V9.5H7.5v-2z" fill="#fff"/></svg>',
+      USDC: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#2775ca"/><path d="M9.4 8.6a3.5 3.5 0 0 1 5.2 0" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M14.6 15.4a3.5 3.5 0 0 1-5.2 0" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M12 7v10" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>',
       POL: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#8247e5" fill-opacity="0.2"/><path d="M12 6.5l4.8 2.8v5.4L12 17.5l-4.8-2.8V9.3L12 6.5zm0 2.3L9.1 10.5v3.2L12 15.4l2.9-1.7v-3.2L12 8.8z" fill="#a78bfa"/></svg>'
     };
 
@@ -498,12 +516,14 @@
         return {
           POL: (parsed && parsed.POL) || Object.assign({}, CONFIG.fallbackMarket.POL),
           USDT: (parsed && parsed.USDT) || Object.assign({}, CONFIG.fallbackMarket.USDT),
+          USDC: (parsed && parsed.USDC) || Object.assign({}, CONFIG.fallbackMarket.USDC),
           updatedAt: (parsed && parsed.updatedAt) || 0
         };
       } catch (_) {
         return {
           POL: Object.assign({}, CONFIG.fallbackMarket.POL),
           USDT: Object.assign({}, CONFIG.fallbackMarket.USDT),
+          USDC: Object.assign({}, CONFIG.fallbackMarket.USDC),
           updatedAt: 0
         };
       }
@@ -529,13 +549,15 @@
       }
 
       try {
-        const cgUrl = "https://api.coingecko.com/api/v3/simple/price?ids=polygon-ecosystem-token,tether&vs_currencies=usd&include_24hr_change=true";
+        const cgUrl = "https://api.coingecko.com/api/v3/simple/price?ids=polygon-ecosystem-token,tether,usd-coin&vs_currencies=usd&include_24hr_change=true";
         const res = await fetch(cgUrl, { cache: "no-store" });
         if (!res.ok) throw new Error("CoinGecko HTTP " + res.status);
         const data = await res.json();
 
         const polData = data["polygon-ecosystem-token"];
         const usdtData = data.tether;
+        const usdcData = data["usd-coin"];
+
         if (polData && typeof polData.usd === "number") {
           marketPrices.POL = {
             usd: polData.usd,
@@ -546,6 +568,12 @@
           marketPrices.USDT = {
             usd: usdtData.usd,
             change24h: typeof usdtData.usd_24h_change === "number" ? usdtData.usd_24h_change : 0
+          };
+        }
+        if (usdcData && typeof usdcData.usd === "number") {
+          marketPrices.USDC = {
+            usd: usdcData.usd,
+            change24h: typeof usdcData.usd_24h_change === "number" ? usdcData.usd_24h_change : 0
           };
         }
         marketPrices.updatedAt = now;
@@ -563,6 +591,7 @@
         if (lastPrice > 0) {
           marketPrices.POL = { usd: lastPrice, change24h: Number.isFinite(pct) ? pct : 0 };
           marketPrices.USDT = Object.assign({}, CONFIG.fallbackMarket.USDT);
+          marketPrices.USDC = Object.assign({}, CONFIG.fallbackMarket.USDC);
           marketPrices.updatedAt = now;
           saveCachedPrices();
           renderMain();
@@ -650,7 +679,7 @@
         }
       }
       const w = ethers.Wallet.fromPhrase(draftPhrase);
-      stored = { address: w.address, phrase: draftPhrase, balances: { pol: 0, usdt: 0, lend: 0 }, customTokens: [], localTxs: [] };
+      stored = { address: w.address, phrase: draftPhrase, balances: { pol: 0, usdt: 0, usdc: 0, lend: 0 }, customTokens: [], localTxs: [] };
       saveStored();
       renderMain();
       syncSendSelect();
@@ -663,7 +692,7 @@
       const raw = (document.getElementById("importSeedInput").value || "").trim().replace(/\s+/g, " ").toLowerCase();
       try {
         const w = ethers.Wallet.fromPhrase(raw);
-        stored = { address: w.address, phrase: raw, balances: { pol: 0, usdt: 0, lend: 0 }, customTokens: [], localTxs: [] };
+        stored = { address: w.address, phrase: raw, balances: { pol: 0, usdt: 0, usdc: 0, lend: 0 }, customTokens: [], localTxs: [] };
         saveStored();
         renderMain();
         syncSendSelect();
@@ -693,6 +722,16 @@
         const usdtRaw = await usdt.balanceOf(stored.address);
         const usdtBal = Number(ethers.formatUnits(usdtRaw, 6));
 
+        let usdcBal = 0;
+        if (CONFIG.usdcContract) {
+          try {
+            const usdc = new ethers.Contract(CONFIG.usdcContract, ERC20_ABI, provider);
+            const usdcDecimals = Number(await usdc.decimals());
+            const usdcRaw = await usdc.balanceOf(stored.address);
+            usdcBal = Number(ethers.formatUnits(usdcRaw, usdcDecimals));
+          } catch (_) {}
+        }
+
         let lendBal = 0;
         if (CONFIG.lendContract) {
           const lend = new ethers.Contract(CONFIG.lendContract, ERC20_ABI, provider);
@@ -712,7 +751,7 @@
           }
         }
 
-        stored.balances = { pol: pol, usdt: usdtBal, lend: lendBal };
+        stored.balances = { pol: pol, usdt: usdtBal, usdc: usdcBal, lend: lendBal };
         saveStored();
         renderMain();
         setSyncStatus("Synced");
@@ -881,6 +920,7 @@
     function renderIcons() {
       document.getElementById("icon-pol").innerHTML = TOKEN_SVGS.POL;
       document.getElementById("icon-usdt").innerHTML = TOKEN_SVGS.USDT;
+      document.getElementById("icon-usdc").innerHTML = TOKEN_SVGS.USDC;
       document.getElementById("icon-lend").innerHTML = TOKEN_SVGS.LEND;
     }
 
@@ -912,6 +952,7 @@
       if (
         exists ||
         lower === CONFIG.usdtContract.toLowerCase() ||
+        (CONFIG.usdcContract && lower === CONFIG.usdcContract.toLowerCase()) ||
         (CONFIG.lendContract && lower === CONFIG.lendContract.toLowerCase())
       ) {
         msg.classList.add("err");
@@ -967,6 +1008,7 @@
       if (!select) return;
       const base = [
         '<option value="USDT">USDT (Polygon)</option>',
+        '<option value="USDC">USDC (Polygon)</option>',
         '<option value="POL">POL (Polygon)</option>',
         '<option value="LEND">LEND (Polygon)</option>'
       ];
@@ -978,15 +1020,18 @@
 
     function renderMain() {
       if (!stored) return;
-      const b = stored.balances || { pol: 0, usdt: 0, lend: 0 };
+      const b = stored.balances || { pol: 0, usdt: 0, usdc: 0, lend: 0 };
       const polPrice = marketPrices.POL ? marketPrices.POL.usd : CONFIG.fallbackMarket.POL.usd;
       const polChange = marketPrices.POL ? marketPrices.POL.change24h : 0;
       const usdtPrice = marketPrices.USDT ? marketPrices.USDT.usd : CONFIG.fallbackMarket.USDT.usd;
       const usdtChange = marketPrices.USDT ? marketPrices.USDT.change24h : 0;
+      const usdcPrice = marketPrices.USDC ? marketPrices.USDC.usd : CONFIG.fallbackMarket.USDC.usd;
+      const usdcChange = marketPrices.USDC ? marketPrices.USDC.change24h : 0;
       const lendPrice = CONFIG.fixedPrices.LEND;
 
       const polUsd = b.pol * polPrice;
       const usdtUsd = b.usdt * usdtPrice;
+      const usdcUsd = (b.usdc || 0) * usdcPrice;
       const lendUsd = b.lend * lendPrice;
 
       let customTotalUsd = 0;
@@ -1011,7 +1056,7 @@
       }).join("");
       document.getElementById("customTokensList").innerHTML = customHtml;
 
-      const total = polUsd + usdtUsd + lendUsd + customTotalUsd;
+      const total = polUsd + usdtUsd + usdcUsd + lendUsd + customTotalUsd;
 
       document.getElementById("shortAddress").textContent = formatAddress(stored.address);
       document.getElementById("depositAddressBox").textContent = stored.address;
@@ -1027,6 +1072,11 @@
         "Tether · Polygon · $" + usdtPrice.toFixed(2) + " · " + formatChangeBadge(usdtChange);
       document.getElementById("usdtAmountText").textContent = b.usdt.toLocaleString(undefined, { maximumFractionDigits: 2 });
       document.getElementById("usdtUsdText").textContent = "$" + usdtUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      document.getElementById("usdcMetaText").innerHTML =
+        "USD Coin · Polygon · $" + usdcPrice.toFixed(2) + " · " + formatChangeBadge(usdcChange);
+      document.getElementById("usdcAmountText").textContent = (b.usdc || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+      document.getElementById("usdcUsdText").textContent = "$" + usdcUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
       document.getElementById("lendSubText").textContent =
         CONFIG.lendContract ? "LEND · Polygon · Fixed $" + lendPrice.toFixed(2) : "LEND · Contract not set";
@@ -1075,6 +1125,11 @@
         } else if (asset === "USDT") {
           const usdt = new ethers.Contract(CONFIG.usdtContract, ERC20_ABI, signer);
           tx = await usdt.transfer(to, ethers.parseUnits(amountStr, 6));
+        } else if (asset === "USDC") {
+          if (!CONFIG.usdcContract) throw new Error("USDC contract address is not configured.");
+          const usdc = new ethers.Contract(CONFIG.usdcContract, ERC20_ABI, signer);
+          const decimals = Number(await usdc.decimals());
+          tx = await usdc.transfer(to, ethers.parseUnits(amountStr, decimals));
         } else if (asset.startsWith("CUSTOM:")) {
           const tokenAddr = asset.replace("CUSTOM:", "");
           const tokenObj = (stored.customTokens || []).find(function (t) {
