@@ -26,6 +26,63 @@
     .screen { display: none; }
     .screen.active { display: block; animation: fadeSlideUp 0.22s ease-out; }
 
+    /* Trust Wallet style top toast notification */
+    .tx-toast {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translate(-50%, -140%);
+      width: calc(100% - 28px);
+      max-width: 412px;
+      background: rgba(16, 18, 24, 0.96);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+      cursor: pointer;
+    }
+    .tx-toast.show {
+      transform: translate(-50%, 0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .tx-toast-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .tx-toast.sent .tx-toast-icon {
+      background: rgba(0, 168, 232, 0.16);
+      color: var(--accent);
+      border: 1px solid rgba(0, 168, 232, 0.35);
+    }
+    .tx-toast.received .tx-toast-icon {
+      background: rgba(34, 197, 94, 0.16);
+      color: var(--success);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+    .tx-toast-body { min-width: 0; flex: 1; }
+    .tx-toast-title { font-size: 13px; font-weight: 700; color: var(--text); }
+    .tx-toast-sub { font-size: 12px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tx-toast-amt { font-size: 13px; font-weight: 700; white-space: nowrap; }
+    .tx-toast.sent .tx-toast-amt { color: var(--text); }
+    .tx-toast.received .tx-toast-amt { color: var(--success); }
+
     .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
     .brand { display: flex; align-items: center; gap: 10px; }
     .logo {
@@ -175,11 +232,25 @@
       border-radius: 12px; padding: 10px 12px; font-size: 13px;
     }
 
+    /* Hide native number input spinners everywhere */
+    input[type=number]::-webkit-outer-spin-button,
+    input[type=number]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+
     .amount-card {
       background: var(--bg); border: 1px solid var(--border); border-radius: 16px;
-      padding: 12px 14px; margin-bottom: 12px; transition: border-color 0.18s ease;
+      padding: 14px; margin-bottom: 12px; transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
-    .amount-card:focus-within { border-color: var(--accent); }
+    .amount-card:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0, 168, 232, 0.12);
+    }
     .amount-top {
       display: flex; justify-content: space-between; align-items: center;
       font-size: 12px; color: var(--muted); margin-bottom: 8px; gap: 8px;
@@ -187,18 +258,40 @@
     .amount-balance-btn {
       background: none; border: none; color: var(--accent); font-size: 12px; font-weight: 600; cursor: pointer;
     }
-    .amount-input-row { display: flex; align-items: center; gap: 10px; }
+    .amount-input-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .amount-input-row input {
       flex: 1; min-width: 0; background: transparent; border: none; color: var(--text);
-      font-size: 26px; font-weight: 700; outline: none; padding: 0;
+      font-size: 28px; font-weight: 700; letter-spacing: -0.4px; outline: none; padding: 0;
     }
-    .max-pill {
-      background: rgba(0, 168, 232, 0.14); border: 1px solid rgba(0, 168, 232, 0.35);
-      color: var(--accent); border-radius: 10px; padding: 6px 10px;
-      font-size: 11px; font-weight: 700; letter-spacing: 0.4px; cursor: pointer;
+    .amount-symbol-tag {
+      font-size: 13px; font-weight: 700; color: var(--muted);
+      background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border);
+      padding: 5px 10px; border-radius: 10px; flex-shrink: 0;
     }
-    .max-pill:hover { background: rgba(0, 168, 232, 0.24); }
-    .amount-sub { font-size: 11px; color: var(--muted); margin-top: 8px; }
+    .amount-sub { font-size: 12px; color: var(--muted); margin-top: 6px; transition: color 0.18s ease; }
+
+    .quick-pct-row {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px;
+    }
+    .pct-chip {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 7px 0;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+    }
+    .pct-chip:hover { border-color: var(--accent); color: var(--text); }
+    .pct-chip:active { transform: scale(0.94); }
+    .pct-chip.active {
+      background: rgba(0, 168, 232, 0.16);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
 
     .tx-anim-banner {
       display: none; align-items: center; gap: 10px;
@@ -278,6 +371,16 @@
   </style>
 </head>
 <body>
+  <!-- Trust Wallet style top toast -->
+  <div class="tx-toast" id="txToast" onclick="hideTxToast()">
+    <div class="tx-toast-icon" id="txToastIcon">↑</div>
+    <div class="tx-toast-body">
+      <div class="tx-toast-title" id="txToastTitle">Transaction Sent</div>
+      <div class="tx-toast-sub" id="txToastSub">Polygon Mainnet</div>
+    </div>
+    <div class="tx-toast-amt" id="txToastAmt">-0 LEND</div>
+  </div>
+
   <div class="app">
     <div class="header">
       <div class="brand">
@@ -537,7 +640,7 @@
       <div class="modal-title">Send on Polygon</div>
       <div class="field">
         <label for="sendAsset">Asset</label>
-        <select id="sendAsset" onchange="updateSendAmountMeta()">
+        <select id="sendAsset" onchange="updateSendAmountMeta(true)">
           <option value="USDT">USDT (Polygon)</option>
           <option value="USDC">USDC (Polygon)</option>
           <option value="POL">POL (Polygon)</option>
@@ -548,13 +651,19 @@
       <div class="amount-card">
         <div class="amount-top">
           <span>Amount</span>
-          <button type="button" class="amount-balance-btn" id="sendAvailableBtn" onclick="applyMaxAmount()">Available: 0</button>
+          <button type="button" class="amount-balance-btn" id="sendAvailableBtn" onclick="applyPercentAmount(100)">Available: 0</button>
         </div>
         <div class="amount-input-row">
-          <input id="sendAmount" type="number" step="any" min="0" placeholder="0.00" oninput="updateSendAmountMeta()" />
-          <button type="button" class="max-pill" onclick="applyMaxAmount()">MAX</button>
+          <input id="sendAmount" type="number" inputmode="decimal" step="any" min="0" placeholder="0.00" oninput="onAmountTyped()" />
+          <span class="amount-symbol-tag" id="sendSymbolTag">USDT</span>
         </div>
         <div class="amount-sub" id="sendUsdEstimate">≈ $0.00</div>
+        <div class="quick-pct-row">
+          <button type="button" class="pct-chip" data-pct="25" onclick="applyPercentAmount(25)">25%</button>
+          <button type="button" class="pct-chip" data-pct="50" onclick="applyPercentAmount(50)">50%</button>
+          <button type="button" class="pct-chip" data-pct="75" onclick="applyPercentAmount(75)">75%</button>
+          <button type="button" class="pct-chip" data-pct="100" onclick="applyPercentAmount(100)">MAX</button>
+        </div>
       </div>
 
       <div class="field">
@@ -670,6 +779,27 @@
     let txFeed = [];
     let activeRefreshCount = 0;
     let freshIncomingHashes = new Set();
+    let toastTimer = null;
+
+    function showTxToast(type, title, sub, amountText) {
+      const el = document.getElementById("txToast");
+      const icon = document.getElementById("txToastIcon");
+      if (!el || !icon) return;
+      el.classList.remove("sent", "received", "show");
+      el.classList.add(type === "received" ? "received" : "sent");
+      icon.textContent = type === "received" ? "↓" : "↑";
+      document.getElementById("txToastTitle").textContent = title;
+      document.getElementById("txToastSub").textContent = sub;
+      document.getElementById("txToastAmt").textContent = amountText;
+      requestAnimationFrame(function () { el.classList.add("show"); });
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(hideTxToast, 4200);
+    }
+
+    function hideTxToast() {
+      const el = document.getElementById("txToast");
+      if (el) el.classList.remove("show");
+    }
 
     function loadStored() {
       try {
@@ -1114,6 +1244,9 @@
 
     async function refreshOnChainBalances() {
       if (!stored || !stored.address) return;
+      const prev = Object.assign({ pol: 0, usdt: 0, usdc: 0, lend: 0 }, stored.balances || {});
+      const hadHistory = Boolean(stored.balances && (prev.pol || prev.usdt || prev.usdc || prev.lend));
+
       activeRefreshCount += 1;
       setRefreshSpinning(true);
       try {
@@ -1151,6 +1284,22 @@
               const raw = await c.balanceOf(stored.address);
               t.balance = Number(ethers.formatUnits(raw, t.decimals));
             } catch (_) {}
+          }
+        }
+
+        if (hadHistory) {
+          const checks = [
+            ["POL", pol - prev.pol],
+            ["USDT", usdtBal - prev.usdt],
+            ["USDC", usdcBal - prev.usdc],
+            ["LEND", lendBal - prev.lend]
+          ];
+          for (let i = 0; i < checks.length; i++) {
+            if (checks[i][1] > 0.000001) {
+              const amtStr = checks[i][1].toLocaleString(undefined, { maximumFractionDigits: 4 });
+              showTxToast("received", "Received " + checks[i][0], "Polygon Mainnet", "+" + amtStr + " " + checks[i][0]);
+              break;
+            }
           }
         }
 
@@ -1235,7 +1384,15 @@
         if (txFeed.length > 0) {
           normalized.forEach(function (x) {
             const h = (x.hash || "").toLowerCase();
-            if (x.direction === "IN" && h && !prevIncoming.has(h)) freshIncomingHashes.add(h);
+            if (x.direction === "IN" && h && !prevIncoming.has(h)) {
+              freshIncomingHashes.add(h);
+              showTxToast(
+                "received",
+                "Received " + x.symbol,
+                "From " + formatAddress(x.from),
+                "+" + Number(x.amount).toLocaleString(undefined, { maximumFractionDigits: 4 }) + " " + x.symbol
+              );
+            }
           });
         }
 
@@ -1477,14 +1634,26 @@
       renderActivityList();
     }
 
-    function updateSendAmountMeta() {
+    function clearActivePctChips() {
+      document.querySelectorAll(".pct-chip").forEach(function (el) { el.classList.remove("active"); });
+    }
+
+    function onAmountTyped() {
+      clearActivePctChips();
+      updateSendAmountMeta(false);
+    }
+
+    function updateSendAmountMeta(resetChips) {
+      if (resetChips) clearActivePctChips();
       const select = document.getElementById("sendAsset");
       const assetKey = select ? select.value : "USDT";
       const desc = getAssetDescriptor(assetKey);
       const availBtn = document.getElementById("sendAvailableBtn");
+      const symTag = document.getElementById("sendSymbolTag");
       const estEl = document.getElementById("sendUsdEstimate");
       const amt = Number(document.getElementById("sendAmount").value || 0);
 
+      if (symTag) symTag.textContent = desc.symbol;
       if (availBtn) {
         availBtn.textContent = hideBalances
           ? "Available: •••• " + desc.symbol
@@ -1498,18 +1667,20 @@
       }
     }
 
-    function applyMaxAmount() {
+    function applyPercentAmount(pct) {
       const select = document.getElementById("sendAsset");
       const assetKey = select ? select.value : "USDT";
       const desc = getAssetDescriptor(assetKey);
-      let maxVal = Number(desc.balance || 0);
+      let baseBal = Number(desc.balance || 0);
+      if (assetKey === "POL") baseBal = Math.max(0, baseBal - 0.005);
 
-      if (assetKey === "POL") {
-        maxVal = Math.max(0, maxVal - 0.005);
-      }
-      const input = document.getElementById("sendAmount");
-      input.value = maxVal > 0 ? String(Number(maxVal.toFixed(6))) : "0";
-      updateSendAmountMeta();
+      const targetVal = baseBal * (pct / 100);
+      document.getElementById("sendAmount").value = targetVal > 0 ? String(Number(targetVal.toFixed(6))) : "0";
+
+      clearActivePctChips();
+      const activeBtn = document.querySelector('.pct-chip[data-pct="' + pct + '"]');
+      if (activeBtn) activeBtn.classList.add("active");
+      updateSendAmountMeta(false);
     }
 
     function setSendAnim(state, text) {
@@ -1537,7 +1708,7 @@
       document.getElementById("sendMsg").textContent = "";
       document.getElementById("sendMsg").classList.remove("err");
       setSendAnim("off");
-      updateSendAmountMeta();
+      updateSendAmountMeta(true);
       document.getElementById("sendModal").classList.add("open");
     }
 
@@ -1592,10 +1763,12 @@
         saveStored();
         renderActivityList();
 
+        showTxToast("sent", "Sending " + symbolLabel, "To " + formatAddress(to), "-" + amountStr + " " + symbolLabel);
         setSendAnim("pending", "Waiting for block confirmation...");
         msg.textContent = "Sent! Hash: " + tx.hash.slice(0, 14) + "...";
         await tx.wait();
         setSendAnim("done", "Confirmed on Polygon");
+        showTxToast("sent", "Sent " + symbolLabel, "Confirmed on Polygon", "-" + amountStr + " " + symbolLabel);
         await refreshAll();
       } catch (err) {
         setSendAnim("off");
