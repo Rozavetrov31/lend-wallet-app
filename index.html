@@ -117,6 +117,8 @@
     .asset-card { cursor: pointer; }
     .asset-card:hover, .tx-card:hover { border-color: var(--accent); }
     .tx-card { cursor: pointer; }
+    .tx-card.fresh-in { animation: receiveFlash 1.4s ease-out; border-color: rgba(34, 197, 94, 0.65); }
+
     .asset-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
     .token-icon {
       width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
@@ -172,6 +174,55 @@
       width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text);
       border-radius: 12px; padding: 10px 12px; font-size: 13px;
     }
+
+    .amount-card {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 16px;
+      padding: 12px 14px; margin-bottom: 12px; transition: border-color 0.18s ease;
+    }
+    .amount-card:focus-within { border-color: var(--accent); }
+    .amount-top {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; color: var(--muted); margin-bottom: 8px; gap: 8px;
+    }
+    .amount-balance-btn {
+      background: none; border: none; color: var(--accent); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .amount-input-row { display: flex; align-items: center; gap: 10px; }
+    .amount-input-row input {
+      flex: 1; min-width: 0; background: transparent; border: none; color: var(--text);
+      font-size: 26px; font-weight: 700; outline: none; padding: 0;
+    }
+    .max-pill {
+      background: rgba(0, 168, 232, 0.14); border: 1px solid rgba(0, 168, 232, 0.35);
+      color: var(--accent); border-radius: 10px; padding: 6px 10px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.4px; cursor: pointer;
+    }
+    .max-pill:hover { background: rgba(0, 168, 232, 0.24); }
+    .amount-sub { font-size: 11px; color: var(--muted); margin-top: 8px; }
+
+    .tx-anim-banner {
+      display: none; align-items: center; gap: 10px;
+      background: rgba(0, 168, 232, 0.1); border: 1px solid rgba(0, 168, 232, 0.32);
+      border-radius: 14px; padding: 10px 12px; margin-bottom: 12px; font-size: 12px; color: var(--text);
+    }
+    .tx-anim-banner.active { display: flex; }
+    .tx-anim-banner.done {
+      background: rgba(34, 197, 94, 0.12); border-color: rgba(34, 197, 94, 0.4);
+    }
+    .tx-spinner {
+      width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0;
+      border: 2px solid rgba(0, 168, 232, 0.28); border-top-color: var(--accent);
+      animation: spinRefresh 0.8s linear infinite;
+    }
+    .tx-anim-banner.done .tx-spinner { display: none; }
+
+    .receive-pulse-wrap {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 44px; height: 44px; border-radius: 50%;
+      background: rgba(34, 197, 94, 0.14); color: var(--success);
+      margin-bottom: 10px; animation: receivePulse 1.8s ease-out infinite;
+    }
+
     .addr-box {
       background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
       padding: 12px; font-size: 12px; word-break: break-all; color: var(--text); margin: 10px 0 12px;
@@ -211,8 +262,18 @@
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
     }
+    @keyframes receivePulse {
+      0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.36); }
+      70% { box-shadow: 0 0 0 12px rgba(34, 197, 94, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
+    @keyframes receiveFlash {
+      0% { background: rgba(34, 197, 94, 0.18); transform: translateY(-2px); }
+      100% { background: var(--card); transform: translateY(0); }
+    }
     @media (prefers-reduced-motion: reduce) {
-      .screen.active, .section.active, .modal-backdrop.open .modal, .dot.syncing, .icon-action-btn.spinning svg { animation: none; }
+      .screen.active, .section.active, .modal-backdrop.open .modal, .dot.syncing,
+      .icon-action-btn.spinning svg, .tx-spinner, .receive-pulse-wrap, .tx-card.fresh-in { animation: none; }
     }
   </style>
 </head>
@@ -446,7 +507,18 @@
   <!-- Deposit Modal -->
   <div class="modal-backdrop" id="depositModal" onclick="closeModal('depositModal')">
     <div class="modal" onclick="event.stopPropagation()">
-      <div class="modal-title">Receive on Polygon Network</div>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px;">
+        <div class="receive-pulse-wrap" style="margin-bottom:0;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 4v13"/>
+            <polyline points="6 11 12 17 18 11"/>
+          </svg>
+        </div>
+        <div>
+          <div class="modal-title" style="margin-bottom:2px;">Receive on Polygon Network</div>
+          <div class="asset-sub">Waiting for incoming transfers</div>
+        </div>
+      </div>
       <div class="hero-sub" style="margin-bottom:6px;">
         Send only <b>POL</b>, <b>USDT (Polygon)</b>, <b>USDC (Polygon)</b>, <b>LEND (Polygon)</b>, or added ERC-20 tokens to this address.
       </div>
@@ -465,21 +537,36 @@
       <div class="modal-title">Send on Polygon</div>
       <div class="field">
         <label for="sendAsset">Asset</label>
-        <select id="sendAsset">
+        <select id="sendAsset" onchange="updateSendAmountMeta()">
           <option value="USDT">USDT (Polygon)</option>
           <option value="USDC">USDC (Polygon)</option>
           <option value="POL">POL (Polygon)</option>
           <option value="LEND">LEND (Polygon)</option>
         </select>
       </div>
+
+      <div class="amount-card">
+        <div class="amount-top">
+          <span>Amount</span>
+          <button type="button" class="amount-balance-btn" id="sendAvailableBtn" onclick="applyMaxAmount()">Available: 0</button>
+        </div>
+        <div class="amount-input-row">
+          <input id="sendAmount" type="number" step="any" min="0" placeholder="0.00" oninput="updateSendAmountMeta()" />
+          <button type="button" class="max-pill" onclick="applyMaxAmount()">MAX</button>
+        </div>
+        <div class="amount-sub" id="sendUsdEstimate">≈ $0.00</div>
+      </div>
+
       <div class="field">
         <label for="sendTo">Recipient Polygon Address</label>
         <input id="sendTo" type="text" placeholder="0x..." />
       </div>
-      <div class="field">
-        <label for="sendAmount">Amount</label>
-        <input id="sendAmount" type="number" step="any" min="0" placeholder="0.00" />
+
+      <div class="tx-anim-banner" id="sendAnimBanner">
+        <span class="tx-spinner"></span>
+        <span id="sendAnimText">Signing transaction...</span>
       </div>
+
       <button class="action-btn primary" id="sendSubmitBtn" onclick="sendOnChain()">Sign &amp; Send</button>
       <div class="msg" id="sendMsg"></div>
       <button class="modal-close" onclick="closeModal('sendModal')">Close</button>
@@ -582,6 +669,7 @@
     let verifyIndices = [];
     let txFeed = [];
     let activeRefreshCount = 0;
+    let freshIncomingHashes = new Set();
 
     function loadStored() {
       try {
@@ -1142,6 +1230,15 @@
         });
 
         normalized.sort(function (a, b) { return b.timestamp - a.timestamp; });
+
+        const prevIncoming = new Set(txFeed.filter(function (x) { return x.direction === "IN"; }).map(function (x) { return (x.hash || "").toLowerCase(); }));
+        if (txFeed.length > 0) {
+          normalized.forEach(function (x) {
+            const h = (x.hash || "").toLowerCase();
+            if (x.direction === "IN" && h && !prevIncoming.has(h)) freshIncomingHashes.add(h);
+          });
+        }
+
         txFeed = normalized.slice(0, 30);
         statusEl.textContent = "Synced (" + txFeed.length + ")";
         noteEl.textContent = "Tap any transfer to inspect timestamps, addresses, and PolygonScan.";
@@ -1178,8 +1275,9 @@
         const dateStr = formatDate(tx.timestamp);
         const peer = tx.direction === "IN" ? formatAddress(tx.from) : formatAddress(tx.to);
         const amtText = hideBalances ? "••••" : (sign + Number(tx.amount).toLocaleString(undefined, { maximumFractionDigits: 4 }) + " " + tx.symbol);
+        const isFreshIn = tx.direction === "IN" && freshIncomingHashes.has((tx.hash || "").toLowerCase());
         return (
-          '<div class="tx-card" onclick="openTxDetail(' + idx + ')">' +
+          '<div class="tx-card' + (isFreshIn ? ' fresh-in' : '') + '" onclick="openTxDetail(' + idx + ')">' +
             '<div class="asset-left">' +
               '<div class="token-icon">' + (tx.direction === "IN" ? "↓" : "↑") + '</div>' +
               '<div>' +
@@ -1379,6 +1477,55 @@
       renderActivityList();
     }
 
+    function updateSendAmountMeta() {
+      const select = document.getElementById("sendAsset");
+      const assetKey = select ? select.value : "USDT";
+      const desc = getAssetDescriptor(assetKey);
+      const availBtn = document.getElementById("sendAvailableBtn");
+      const estEl = document.getElementById("sendUsdEstimate");
+      const amt = Number(document.getElementById("sendAmount").value || 0);
+
+      if (availBtn) {
+        availBtn.textContent = hideBalances
+          ? "Available: •••• " + desc.symbol
+          : "Available: " + desc.balance.toLocaleString(undefined, { maximumFractionDigits: 5 }) + " " + desc.symbol;
+      }
+      if (estEl) {
+        const usd = amt * (desc.price || 0);
+        estEl.textContent = hideBalances
+          ? "≈ ••••"
+          : "≈ $" + usd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+    }
+
+    function applyMaxAmount() {
+      const select = document.getElementById("sendAsset");
+      const assetKey = select ? select.value : "USDT";
+      const desc = getAssetDescriptor(assetKey);
+      let maxVal = Number(desc.balance || 0);
+
+      if (assetKey === "POL") {
+        maxVal = Math.max(0, maxVal - 0.005);
+      }
+      const input = document.getElementById("sendAmount");
+      input.value = maxVal > 0 ? String(Number(maxVal.toFixed(6))) : "0";
+      updateSendAmountMeta();
+    }
+
+    function setSendAnim(state, text) {
+      const banner = document.getElementById("sendAnimBanner");
+      const label = document.getElementById("sendAnimText");
+      if (!banner || !label) return;
+      banner.classList.remove("active", "done");
+      if (state === "pending") {
+        banner.classList.add("active");
+        label.textContent = text || "Signing & broadcasting...";
+      } else if (state === "done") {
+        banner.classList.add("active", "done");
+        label.textContent = text || "Confirmed on Polygon";
+      }
+    }
+
     function openDepositModal() { document.getElementById("depositModal").classList.add("open"); }
     function openSendModal(preselectAsset) {
       syncSendSelect();
@@ -1386,8 +1533,11 @@
         const select = document.getElementById("sendAsset");
         if (select) select.value = preselectAsset;
       }
+      document.getElementById("sendAmount").value = "";
       document.getElementById("sendMsg").textContent = "";
       document.getElementById("sendMsg").classList.remove("err");
+      setSendAnim("off");
+      updateSendAmountMeta();
       document.getElementById("sendModal").classList.add("open");
     }
 
@@ -1404,7 +1554,8 @@
 
       try {
         btn.disabled = true;
-        msg.textContent = "Signing & broadcasting...";
+        msg.textContent = "";
+        setSendAnim("pending", "Signing & broadcasting on Polygon...");
         const signer = ethers.Wallet.fromPhrase(stored.phrase).connect(provider);
         let tx, symbolLabel = asset;
 
@@ -1441,10 +1592,13 @@
         saveStored();
         renderActivityList();
 
+        setSendAnim("pending", "Waiting for block confirmation...");
         msg.textContent = "Sent! Hash: " + tx.hash.slice(0, 14) + "...";
         await tx.wait();
+        setSendAnim("done", "Confirmed on Polygon");
         await refreshAll();
       } catch (err) {
+        setSendAnim("off");
         msg.classList.add("err");
         msg.textContent = err && err.shortMessage ? err.shortMessage : (err.message || "Transaction failed.");
       } finally {
