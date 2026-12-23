@@ -66,7 +66,23 @@
     .balance-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
     .balance-label { font-size: 12px; color: var(--muted); }
     .sync-status { font-size: 11px; color: var(--accent); }
-    .balance-value { font-size: 32px; font-weight: 700; letter-spacing: -0.5px; margin-bottom: 14px; }
+
+    .balance-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px;
+    }
+    .balance-value { font-size: 32px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.1; }
+    .balance-controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    .icon-action-btn {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border);
+      color: var(--text); display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: transform 0.15s ease, border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+    }
+    .icon-action-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .icon-action-btn:active { transform: scale(0.92); }
+    .icon-action-btn.active { border-color: var(--accent); background: rgba(0, 168, 232, 0.14); color: var(--accent); }
+    .icon-action-btn.spinning svg { animation: spinRefresh 0.8s linear infinite; }
 
     .address-row {
       display: flex; align-items: center; justify-content: space-between; background: rgba(255, 255, 255, 0.03);
@@ -75,6 +91,7 @@
     .copy-btn { background: none; border: none; color: var(--accent); font-weight: 600; font-size: 12px; cursor: pointer; }
 
     .actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 10px; }
+    .actions.single { grid-template-columns: 1fr; }
     .actions:last-child { margin-bottom: 0; }
     .action-btn {
       background: var(--card-2); border: 1px solid var(--border); color: var(--text);
@@ -190,8 +207,12 @@
       0%, 100% { transform: scale(1); opacity: 1; }
       50% { transform: scale(1.35); opacity: 0.55; }
     }
+    @keyframes spinRefresh {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
     @media (prefers-reduced-motion: reduce) {
-      .screen.active, .section.active, .modal-backdrop.open .modal, .dot.syncing { animation: none; }
+      .screen.active, .section.active, .modal-backdrop.open .modal, .dot.syncing, .icon-action-btn.spinning svg { animation: none; }
     }
   </style>
 </head>
@@ -284,7 +305,23 @@
           <div class="balance-label">Portfolio Value (On-Chain Polygon)</div>
           <div class="sync-status" id="syncStatus">Ready</div>
         </div>
-        <div class="balance-value" id="totalBalance">$0.00</div>
+        <div class="balance-row">
+          <div class="balance-value" id="totalBalance">$0.00</div>
+          <div class="balance-controls">
+            <button class="icon-action-btn" id="hideBalancesBtn" onclick="toggleHideBalances()" title="Hide balances" aria-label="Hide balances">
+              <svg id="eyeIconSvg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+            <button class="icon-action-btn" id="refreshCircleBtn" onclick="refreshAll()" title="Refresh balances & prices" aria-label="Refresh balances & prices">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+                <polyline points="21 3 21 9 15 9"/>
+              </svg>
+            </button>
+          </div>
+        </div>
         <div class="address-row">
           <span id="shortAddress">0x0000...0000</span>
           <button class="copy-btn" onclick="copyAddress()" id="copyBtn">Copy</button>
@@ -294,12 +331,11 @@
           <button class="action-btn" onclick="openSendModal()">Send</button>
         </div>
         <div class="actions">
-          <button class="action-btn" onclick="refreshAll()">Refresh All</button>
           <button class="action-btn" onclick="openSeedModal()">Recovery Phrase</button>
-        </div>
-        <div class="actions">
-          <button class="action-btn" onclick="resetWalletFlow()">New / Reset Wallet</button>
           <button class="action-btn" onclick="openAddressExplorer()">PolygonScan</button>
+        </div>
+        <div class="actions single">
+          <button class="action-btn" onclick="resetWalletFlow()">New / Reset Wallet</button>
         </div>
       </div>
 
@@ -491,6 +527,7 @@
   <script>
     const CONFIG = {
       storageKey: "lend_noncustodial_polygon_v3",
+      hideBalanceKey: "lend_hide_balances_v1",
       priceCacheKey: "lend_market_prices_v2",
       chartCacheKey: "lend_chart_24h_v1",
       officialXUrl: "https://x.com/lend_finance",
@@ -537,12 +574,14 @@
 
     const provider = new ethers.JsonRpcProvider(CONFIG.polygonRpc);
     let stored = loadStored();
+    let hideBalances = loadHideBalances();
     let marketPrices = loadCachedPrices();
     let chartCache = loadChartCache();
     let draftPhrase = "";
     let draftWords = [];
     let verifyIndices = [];
     let txFeed = [];
+    let activeRefreshCount = 0;
 
     function loadStored() {
       try {
@@ -553,6 +592,38 @@
 
     function saveStored() {
       try { localStorage.setItem(CONFIG.storageKey, JSON.stringify(stored)); } catch (_) {}
+    }
+
+    function loadHideBalances() {
+      try { return localStorage.getItem(CONFIG.hideBalanceKey) === "1"; } catch (_) { return false; }
+    }
+
+    function saveHideBalances() {
+      try { localStorage.setItem(CONFIG.hideBalanceKey, hideBalances ? "1" : "0"); } catch (_) {}
+    }
+
+    function syncHideButtonUi() {
+      const btn = document.getElementById("hideBalancesBtn");
+      const svg = document.getElementById("eyeIconSvg");
+      if (!btn || !svg) return;
+      btn.classList.toggle("active", hideBalances);
+      btn.title = hideBalances ? "Show balances" : "Hide balances";
+      btn.setAttribute("aria-label", btn.title);
+      svg.innerHTML = hideBalances
+        ? '<path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.8 21.8 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.94 10.94 0 0 1 12 5c7 0 11 7 11 7a21.77 21.77 0 0 1-3.17 4.46"/><line x1="1" y1="1" x2="23" y2="23"/>'
+        : '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/>';
+    }
+
+    function toggleHideBalances() {
+      hideBalances = !hideBalances;
+      saveHideBalances();
+      syncHideButtonUi();
+      renderMain();
+    }
+
+    function setRefreshSpinning(isSpinning) {
+      const btn = document.getElementById("refreshCircleBtn");
+      if (btn) btn.classList.toggle("spinning", isSpinning);
     }
 
     function loadCachedPrices() {
@@ -668,13 +739,8 @@
       if (assetKey === "POL") {
         const m = marketPrices.POL || CONFIG.fallbackMarket.POL;
         return {
-          key: "POL",
-          symbol: "POL",
-          name: "Polygon Gas Token",
-          contract: "",
-          sendValue: "POL",
-          price: m.usd,
-          change24h: m.change24h,
+          key: "POL", symbol: "POL", name: "Polygon Gas Token", contract: "", sendValue: "POL",
+          price: m.usd, change24h: m.change24h,
           balance: (stored && stored.balances && stored.balances.pol) || 0,
           sourceLabel: "CoinGecko / Binance 24h"
         };
@@ -682,13 +748,8 @@
       if (assetKey === "USDT") {
         const m = marketPrices.USDT || CONFIG.fallbackMarket.USDT;
         return {
-          key: "USDT",
-          symbol: "USDT",
-          name: "Tether · Polygon",
-          contract: CONFIG.usdtContract,
-          sendValue: "USDT",
-          price: m.usd,
-          change24h: m.change24h,
+          key: "USDT", symbol: "USDT", name: "Tether · Polygon", contract: CONFIG.usdtContract, sendValue: "USDT",
+          price: m.usd, change24h: m.change24h,
           balance: (stored && stored.balances && stored.balances.usdt) || 0,
           sourceLabel: "CoinGecko 24h"
         };
@@ -696,26 +757,16 @@
       if (assetKey === "USDC") {
         const m = marketPrices.USDC || CONFIG.fallbackMarket.USDC;
         return {
-          key: "USDC",
-          symbol: "USDC",
-          name: "USD Coin · Polygon",
-          contract: CONFIG.usdcContract,
-          sendValue: "USDC",
-          price: m.usd,
-          change24h: m.change24h,
+          key: "USDC", symbol: "USDC", name: "USD Coin · Polygon", contract: CONFIG.usdcContract, sendValue: "USDC",
+          price: m.usd, change24h: m.change24h,
           balance: (stored && stored.balances && stored.balances.usdc) || 0,
           sourceLabel: "CoinGecko 24h"
         };
       }
       if (assetKey === "LEND") {
         return {
-          key: "LEND",
-          symbol: "LEND",
-          name: "LEND · Polygon",
-          contract: CONFIG.lendContract,
-          sendValue: "LEND",
-          price: CONFIG.fixedPrices.LEND,
-          change24h: 0,
+          key: "LEND", symbol: "LEND", name: "LEND · Polygon", contract: CONFIG.lendContract, sendValue: "LEND",
+          price: CONFIG.fixedPrices.LEND, change24h: 0,
           balance: (stored && stored.balances && stored.balances.lend) || 0,
           sourceLabel: "Fixed contract price"
         };
@@ -726,13 +777,9 @@
         return t.address.toLowerCase() === customAddr.toLowerCase();
       });
       return {
-        key: assetKey,
-        symbol: (token && token.symbol) || "TOKEN",
-        name: "Custom ERC-20 · Polygon",
-        contract: customAddr,
-        sendValue: "CUSTOM:" + customAddr,
-        price: (token && token.price) || 0,
-        change24h: 0,
+        key: assetKey, symbol: (token && token.symbol) || "TOKEN", name: "Custom ERC-20 · Polygon",
+        contract: customAddr, sendValue: "CUSTOM:" + customAddr,
+        price: (token && token.price) || 0, change24h: 0,
         balance: (token && token.balance) || 0,
         sourceLabel: "Manual / contract price"
       };
@@ -786,20 +833,11 @@
     }
 
     function buildChartSvg(points, isPos, isNeg) {
-      const w = 360;
-      const h = 150;
-      const padX = 8;
-      const padY = 14;
+      const w = 360, h = 150, padX = 8, padY = 14;
       let minVal = Math.min.apply(null, points);
       let maxVal = Math.max.apply(null, points);
-      if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) {
-        minVal = 0;
-        maxVal = 1;
-      }
-      if (minVal === maxVal) {
-        minVal = minVal * 0.99 || 0;
-        maxVal = maxVal * 1.01 || 1;
-      }
+      if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) { minVal = 0; maxVal = 1; }
+      if (minVal === maxVal) { minVal = minVal * 0.99 || 0; maxVal = maxVal * 1.01 || 1; }
 
       const stroke = isPos ? "#22c55e" : (isNeg ? "#ef4444" : "#00a8e8");
       const coords = points.map(function (v, idx) {
@@ -814,12 +852,10 @@
 
       return (
         '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
-          '<defs>' +
-            '<linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">' +
-              '<stop offset="0%" stop-color="' + stroke + '" stop-opacity="0.32"/>' +
-              '<stop offset="100%" stop-color="' + stroke + '" stop-opacity="0.0"/>' +
-            '</linearGradient>' +
-          '</defs>' +
+          '<defs><linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">' +
+            '<stop offset="0%" stop-color="' + stroke + '" stop-opacity="0.32"/>' +
+            '<stop offset="100%" stop-color="' + stroke + '" stop-opacity="0.0"/>' +
+          '</linearGradient></defs>' +
           '<path d="' + areaPath + '" fill="url(#chartGrad)"/>' +
           '<path d="' + linePath + '" fill="none" stroke="' + stroke + '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' +
         '</svg>'
@@ -839,8 +875,8 @@
       const usdValue = desc.balance * desc.price;
       document.getElementById("chartStatsRows").innerHTML = [
         ["Asset", desc.name],
-        ["Balance", desc.balance.toLocaleString(undefined, { maximumFractionDigits: 5 }) + " " + desc.symbol],
-        ["Value (USD)", "$" + usdValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })],
+        ["Balance", hideBalances ? "••••" : (desc.balance.toLocaleString(undefined, { maximumFractionDigits: 5 }) + " " + desc.symbol)],
+        ["Value (USD)", hideBalances ? "••••" : ("$" + usdValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }))],
         ["Contract", desc.contract ? formatAddress(desc.contract) : "Native Polygon Gas"]
       ].map(function (row) {
         return '<div class="info-row"><span class="info-key">' + row[0] + '</span><span class="info-val">' + row[1] + '</span></div>';
@@ -854,9 +890,7 @@
       const expBtn = document.getElementById("chartExplorerBtn");
       if (desc.contract) {
         expBtn.style.display = "block";
-        expBtn.onclick = function () {
-          openExternalUrl(CONFIG.explorerWebBase + "/token/" + desc.contract);
-        };
+        expBtn.onclick = function () { openExternalUrl(CONFIG.explorerWebBase + "/token/" + desc.contract); };
       } else {
         expBtn.style.display = "none";
       }
@@ -875,11 +909,7 @@
       document.getElementById("chartLowText").textContent = "24h Low: " + formatPrice(minP);
       document.getElementById("chartHighText").textContent = "24h High: " + formatPrice(maxP);
       document.getElementById("chartSourceText").textContent = series.source;
-      document.getElementById("chartSvgWrap").innerHTML = buildChartSvg(
-        pts,
-        computedChange > 0.01,
-        computedChange < -0.01
-      );
+      document.getElementById("chartSvgWrap").innerHTML = buildChartSvg(pts, computedChange > 0.01, computedChange < -0.01);
     }
 
     function showScreen(name) {
@@ -996,6 +1026,8 @@
 
     async function refreshOnChainBalances() {
       if (!stored || !stored.address) return;
+      activeRefreshCount += 1;
+      setRefreshSpinning(true);
       try {
         setSyncStatus("Syncing...");
         const polWei = await provider.getBalance(stored.address);
@@ -1040,6 +1072,9 @@
         setSyncStatus("Synced");
       } catch (_) {
         setSyncStatus("RPC error", true);
+      } finally {
+        activeRefreshCount = Math.max(0, activeRefreshCount - 1);
+        if (activeRefreshCount === 0) setRefreshSpinning(false);
       }
     }
 
@@ -1087,16 +1122,9 @@
           const amt = Number(ethers.formatUnits(t.value || "0", dec));
           const isIn = (t.to || "").toLowerCase() === me;
           normalized.push({
-            hash: t.hash,
-            symbol: t.tokenSymbol || "TOKEN",
-            amount: amt,
-            direction: isIn ? "IN" : "OUT",
-            from: t.from,
-            to: t.to,
-            timestamp: Number(t.timeStamp || 0),
-            blockNumber: t.blockNumber,
-            status: "Success",
-            feePol: ""
+            hash: t.hash, symbol: t.tokenSymbol || "TOKEN", amount: amt,
+            direction: isIn ? "IN" : "OUT", from: t.from, to: t.to,
+            timestamp: Number(t.timeStamp || 0), blockNumber: t.blockNumber, status: "Success", feePol: ""
           });
         });
 
@@ -1105,14 +1133,9 @@
           const isIn = (t.to || "").toLowerCase() === me;
           const feeWei = BigInt(t.gasUsed || "0") * BigInt(t.gasPrice || "0");
           normalized.push({
-            hash: t.hash,
-            symbol: "POL",
-            amount: val,
-            direction: isIn ? "IN" : "OUT",
-            from: t.from,
-            to: t.to,
-            timestamp: Number(t.timeStamp || 0),
-            blockNumber: t.blockNumber,
+            hash: t.hash, symbol: "POL", amount: val,
+            direction: isIn ? "IN" : "OUT", from: t.from, to: t.to,
+            timestamp: Number(t.timeStamp || 0), blockNumber: t.blockNumber,
             status: t.isError === "1" ? "Failed" : "Success",
             feePol: Number(ethers.formatEther(feeWei)).toFixed(6) + " POL"
           });
@@ -1154,6 +1177,7 @@
         const label = tx.direction === "IN" ? "Received" : "Sent";
         const dateStr = formatDate(tx.timestamp);
         const peer = tx.direction === "IN" ? formatAddress(tx.from) : formatAddress(tx.to);
+        const amtText = hideBalances ? "••••" : (sign + Number(tx.amount).toLocaleString(undefined, { maximumFractionDigits: 4 }) + " " + tx.symbol);
         return (
           '<div class="tx-card" onclick="openTxDetail(' + idx + ')">' +
             '<div class="asset-left">' +
@@ -1164,7 +1188,7 @@
               '</div>' +
             '</div>' +
             '<div class="asset-right">' +
-              '<div class="asset-amount ' + cls + '">' + sign + Number(tx.amount).toLocaleString(undefined, { maximumFractionDigits: 4 }) + ' ' + tx.symbol + '</div>' +
+              '<div class="asset-amount ' + cls + '">' + amtText + '</div>' +
               '<div class="asset-usd">' + (tx.status || "Confirmed") + '</div>' +
             '</div>' +
           '</div>'
@@ -1183,7 +1207,7 @@
       document.getElementById("txDetailRows").innerHTML = [
         ["Status", tx.status || "Confirmed"],
         ["Date", formatDate(tx.timestamp)],
-        ["Amount", (tx.direction === "IN" ? "+" : "-") + tx.amount + " " + tx.symbol],
+        ["Amount", hideBalances ? "••••" : ((tx.direction === "IN" ? "+" : "-") + tx.amount + " " + tx.symbol)],
         ["From", tx.from || "-"],
         ["To", tx.to || "-"],
         ["Block", tx.blockNumber || "Pending"],
@@ -1194,9 +1218,7 @@
       }).join("");
 
       const btn = document.getElementById("txExplorerBtn");
-      btn.onclick = function () {
-        if (tx.hash) openExternalUrl(CONFIG.explorerWebBase + "/tx/" + tx.hash);
-      };
+      btn.onclick = function () { if (tx.hash) openExternalUrl(CONFIG.explorerWebBase + "/tx/" + tx.hash); };
       document.getElementById("txDetailModal").classList.add("open");
     }
 
@@ -1223,11 +1245,7 @@
       const btn = document.getElementById("addTokenBtn");
 
       msg.classList.remove("err");
-      if (!ethers.isAddress(addr)) {
-        msg.classList.add("err");
-        msg.textContent = "Invalid Polygon contract address.";
-        return;
-      }
+      if (!ethers.isAddress(addr)) { msg.classList.add("err"); msg.textContent = "Invalid Polygon contract address."; return; }
 
       stored.customTokens = stored.customTokens || [];
       const lower = addr.toLowerCase();
@@ -1247,23 +1265,13 @@
         btn.disabled = true;
         msg.textContent = "Reading contract on Polygon...";
         const contract = new ethers.Contract(addr, ERC20_ABI, provider);
-        const results = await Promise.all([
-          contract.symbol(),
-          contract.decimals(),
-          contract.balanceOf(stored.address)
-        ]);
+        const results = await Promise.all([contract.symbol(), contract.decimals(), contract.balanceOf(stored.address)]);
         const symbol = results[0];
         const decimals = Number(results[1]);
         const balance = Number(ethers.formatUnits(results[2], decimals));
         const price = priceInput ? Number(priceInput) : 0;
 
-        stored.customTokens.push({
-          address: addr,
-          symbol: symbol,
-          decimals: decimals,
-          price: price,
-          balance: balance
-        });
+        stored.customTokens.push({ address: addr, symbol: symbol, decimals: decimals, price: price, balance: balance });
         saveStored();
         renderMain();
         syncSendSelect();
@@ -1279,9 +1287,7 @@
     function removeCustomToken(event, addr) {
       if (event) event.stopPropagation();
       if (!stored || !stored.customTokens) return;
-      stored.customTokens = stored.customTokens.filter(function (t) {
-        return t.address.toLowerCase() !== addr.toLowerCase();
-      });
+      stored.customTokens = stored.customTokens.filter(function (t) { return t.address.toLowerCase() !== addr.toLowerCase(); });
       saveStored();
       renderMain();
       syncSendSelect();
@@ -1322,6 +1328,8 @@
       const customHtml = (stored.customTokens || []).map(function (t) {
         const usd = (t.balance || 0) * (t.price || 0);
         customTotalUsd += usd;
+        const amtText = hideBalances ? "••••" : (t.balance || 0).toLocaleString(undefined, { maximumFractionDigits: 4 });
+        const usdText = hideBalances ? "••••" : ("$" + usd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
         return (
           '<div class="asset-card" onclick="openTokenChartModal(\'CUSTOM:' + t.address + '\')">' +
             '<div class="asset-left">' +
@@ -1332,8 +1340,8 @@
               '</div>' +
             '</div>' +
             '<div class="asset-right">' +
-              '<div class="asset-amount">' + (t.balance || 0).toLocaleString(undefined, { maximumFractionDigits: 4 }) + '</div>' +
-              '<div class="asset-usd">$' + usd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</div>' +
+              '<div class="asset-amount">' + amtText + '</div>' +
+              '<div class="asset-usd">' + usdText + '</div>' +
             '</div>' +
           '</div>'
         );
@@ -1344,28 +1352,29 @@
 
       document.getElementById("shortAddress").textContent = formatAddress(stored.address);
       document.getElementById("depositAddressBox").textContent = stored.address;
-      document.getElementById("totalBalance").textContent =
-        "$" + total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      document.getElementById("totalBalance").textContent = hideBalances
+        ? "••••••"
+        : ("$" + total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
       document.getElementById("polMetaText").innerHTML =
         "Polygon Gas Token · " + formatPrice(polPrice) + " · " + formatChangeBadge(polChange);
-      document.getElementById("polAmountText").textContent = b.pol.toLocaleString(undefined, { maximumFractionDigits: 5 });
-      document.getElementById("polUsdText").textContent = "$" + polUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      document.getElementById("polAmountText").textContent = hideBalances ? "••••" : b.pol.toLocaleString(undefined, { maximumFractionDigits: 5 });
+      document.getElementById("polUsdText").textContent = hideBalances ? "••••" : ("$" + polUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
       document.getElementById("usdtMetaText").innerHTML =
         "Tether · Polygon · " + formatPrice(usdtPrice) + " · " + formatChangeBadge(usdtChange);
-      document.getElementById("usdtAmountText").textContent = b.usdt.toLocaleString(undefined, { maximumFractionDigits: 2 });
-      document.getElementById("usdtUsdText").textContent = "$" + usdtUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      document.getElementById("usdtAmountText").textContent = hideBalances ? "••••" : b.usdt.toLocaleString(undefined, { maximumFractionDigits: 2 });
+      document.getElementById("usdtUsdText").textContent = hideBalances ? "••••" : ("$" + usdtUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
       document.getElementById("usdcMetaText").innerHTML =
         "USD Coin · Polygon · " + formatPrice(usdcPrice) + " · " + formatChangeBadge(usdcChange);
-      document.getElementById("usdcAmountText").textContent = (b.usdc || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
-      document.getElementById("usdcUsdText").textContent = "$" + usdcUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      document.getElementById("usdcAmountText").textContent = hideBalances ? "••••" : (b.usdc || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+      document.getElementById("usdcUsdText").textContent = hideBalances ? "••••" : ("$" + usdcUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
       document.getElementById("lendSubText").textContent =
         CONFIG.lendContract ? "LEND · Polygon · Fixed " + formatPrice(lendPrice) : "LEND · Contract not set";
-      document.getElementById("lendAmountText").textContent = b.lend.toLocaleString(undefined, { maximumFractionDigits: 4 });
-      document.getElementById("lendUsdText").textContent = "$" + lendUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      document.getElementById("lendAmountText").textContent = hideBalances ? "••••" : b.lend.toLocaleString(undefined, { maximumFractionDigits: 4 });
+      document.getElementById("lendUsdText").textContent = hideBalances ? "••••" : ("$" + lendUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
       renderActivityList();
     }
@@ -1390,23 +1399,14 @@
       const btn = document.getElementById("sendSubmitBtn");
 
       msg.classList.remove("err");
-      if (!ethers.isAddress(to)) {
-        msg.classList.add("err");
-        msg.textContent = "Invalid Polygon recipient address.";
-        return;
-      }
-      if (!amountStr || Number(amountStr) <= 0) {
-        msg.classList.add("err");
-        msg.textContent = "Enter a valid amount greater than 0.";
-        return;
-      }
+      if (!ethers.isAddress(to)) { msg.classList.add("err"); msg.textContent = "Invalid Polygon recipient address."; return; }
+      if (!amountStr || Number(amountStr) <= 0) { msg.classList.add("err"); msg.textContent = "Enter a valid amount greater than 0."; return; }
 
       try {
         btn.disabled = true;
         msg.textContent = "Signing & broadcasting...";
         const signer = ethers.Wallet.fromPhrase(stored.phrase).connect(provider);
-        let tx;
-        let symbolLabel = asset;
+        let tx, symbolLabel = asset;
 
         if (asset === "POL") {
           tx = await signer.sendTransaction({ to: to, value: ethers.parseEther(amountStr) });
@@ -1420,9 +1420,7 @@
           tx = await usdc.transfer(to, ethers.parseUnits(amountStr, decimals));
         } else if (asset.startsWith("CUSTOM:")) {
           const tokenAddr = asset.replace("CUSTOM:", "");
-          const tokenObj = (stored.customTokens || []).find(function (t) {
-            return t.address.toLowerCase() === tokenAddr.toLowerCase();
-          });
+          const tokenObj = (stored.customTokens || []).find(function (t) { return t.address.toLowerCase() === tokenAddr.toLowerCase(); });
           if (!tokenObj) throw new Error("Custom token not found.");
           symbolLabel = tokenObj.symbol;
           const contract = new ethers.Contract(tokenObj.address, ERC20_ABI, signer);
@@ -1436,16 +1434,9 @@
 
         stored.localTxs = stored.localTxs || [];
         stored.localTxs.unshift({
-          hash: tx.hash,
-          symbol: symbolLabel,
-          amount: Number(amountStr),
-          direction: "OUT",
-          from: stored.address,
-          to: to,
-          timestamp: Math.floor(Date.now() / 1000),
-          blockNumber: "Pending",
-          status: "Pending",
-          feePol: ""
+          hash: tx.hash, symbol: symbolLabel, amount: Number(amountStr), direction: "OUT",
+          from: stored.address, to: to, timestamp: Math.floor(Date.now() / 1000),
+          blockNumber: "Pending", status: "Pending", feePol: ""
         });
         saveStored();
         renderActivityList();
@@ -1485,6 +1476,7 @@
     }
 
     renderIcons();
+    syncHideButtonUi();
     if (stored && stored.address) {
       renderMain();
       syncSendSelect();
