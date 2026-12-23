@@ -97,8 +97,9 @@
       background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px;
       display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 12px;
     }
+    .asset-card { cursor: pointer; }
+    .asset-card:hover, .tx-card:hover { border-color: var(--accent); }
     .tx-card { cursor: pointer; }
-    .tx-card:hover { border-color: var(--accent); }
     .asset-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
     .token-icon {
       width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
@@ -114,6 +115,18 @@
     .chg-pos { color: var(--success); font-weight: 600; }
     .chg-neg { color: var(--danger); font-weight: 600; }
     .chg-flat { color: var(--muted); }
+
+    .chart-box {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 16px;
+      padding: 12px; margin: 12px 0;
+    }
+    .chart-top {
+      display: flex; justify-content: space-between; align-items: baseline;
+      margin-bottom: 8px; gap: 8px;
+    }
+    .chart-price { font-size: 22px; font-weight: 700; }
+    .chart-meta { font-size: 11px; color: var(--muted); margin-top: 6px; display: flex; justify-content: space-between; }
+    .chart-svg { width: 100%; height: 150px; display: block; }
 
     .info-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 10px; }
     .info-row {
@@ -169,7 +182,7 @@
     .action-btn, .tab, .asset-card, .tx-card, .x-banner {
       transition: transform 0.14s ease, border-color 0.18s ease, background 0.18s ease;
     }
-    .action-btn:active, .tab:active, .tx-card:active { transform: scale(0.98); }
+    .action-btn:active, .tab:active, .tx-card:active, .asset-card:active { transform: scale(0.98); }
 
     @keyframes fadeSlideUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
     @keyframes modalPop { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
@@ -296,7 +309,7 @@
       </div>
 
       <div class="section active" id="tab-assets">
-        <div class="asset-card">
+        <div class="asset-card" onclick="openTokenChartModal('POL')">
           <div class="asset-left">
             <div class="token-icon" id="icon-pol"></div>
             <div>
@@ -310,7 +323,7 @@
           </div>
         </div>
 
-        <div class="asset-card">
+        <div class="asset-card" onclick="openTokenChartModal('USDT')">
           <div class="asset-left">
             <div class="token-icon" id="icon-usdt"></div>
             <div>
@@ -324,7 +337,7 @@
           </div>
         </div>
 
-        <div class="asset-card">
+        <div class="asset-card" onclick="openTokenChartModal('USDC')">
           <div class="asset-left">
             <div class="token-icon" id="icon-usdc"></div>
             <div>
@@ -338,7 +351,7 @@
           </div>
         </div>
 
-        <div class="asset-card">
+        <div class="asset-card" onclick="openTokenChartModal('LEND')">
           <div class="asset-left">
             <div class="token-icon" id="icon-lend"></div>
             <div>
@@ -366,6 +379,31 @@
       </div>
 
       <div class="disclaimer">Keys stay locally on your device. POL is required for gas fees on Polygon.</div>
+    </div>
+  </div>
+
+  <!-- Token 24h Chart Modal -->
+  <div class="modal-backdrop" id="tokenChartModal" onclick="closeModal('tokenChartModal')">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-title" id="chartModalTitle">Asset · 24h Price</div>
+      <div class="chart-box">
+        <div class="chart-top">
+          <div class="chart-price" id="chartPriceText">$0.00</div>
+          <div id="chartChangeBadge"><span class="chg-flat">0.00%</span></div>
+        </div>
+        <div id="chartSvgWrap"></div>
+        <div class="chart-meta">
+          <span id="chartLowText">24h Low: -</span>
+          <span id="chartSourceText">24h</span>
+          <span id="chartHighText">24h High: -</span>
+        </div>
+      </div>
+      <div class="info-card" id="chartStatsRows"></div>
+      <div class="actions">
+        <button class="action-btn primary" id="chartSendBtn">Send</button>
+        <button class="action-btn" id="chartExplorerBtn">PolygonScan</button>
+      </div>
+      <button class="modal-close" onclick="closeModal('tokenChartModal')">Close</button>
     </div>
   </div>
 
@@ -454,6 +492,7 @@
     const CONFIG = {
       storageKey: "lend_noncustodial_polygon_v3",
       priceCacheKey: "lend_market_prices_v2",
+      chartCacheKey: "lend_chart_24h_v1",
       officialXUrl: "https://x.com/lend_finance",
       polygonRpc: "https://polygon-bor-rpc.publicnode.com",
       explorerApiBase: "https://api.etherscan.io/v2/api",
@@ -469,7 +508,13 @@
         USDT: { usd: 1.0, change24h: 0 },
         USDC: { usd: 1.0, change24h: 0 }
       },
-      priceRefreshMs: 60000
+      coingeckoIds: {
+        POL: "polygon-ecosystem-token",
+        USDT: "tether",
+        USDC: "usd-coin"
+      },
+      priceRefreshMs: 60000,
+      chartCacheMs: 300000
     };
 
     const ERC20_ABI = [
@@ -493,6 +538,7 @@
     const provider = new ethers.JsonRpcProvider(CONFIG.polygonRpc);
     let stored = loadStored();
     let marketPrices = loadCachedPrices();
+    let chartCache = loadChartCache();
     let draftPhrase = "";
     let draftWords = [];
     let verifyIndices = [];
@@ -533,9 +579,28 @@
       try { localStorage.setItem(CONFIG.priceCacheKey, JSON.stringify(marketPrices)); } catch (_) {}
     }
 
+    function loadChartCache() {
+      try {
+        const raw = localStorage.getItem(CONFIG.chartCacheKey);
+        return raw ? JSON.parse(raw) : {};
+      } catch (_) { return {}; }
+    }
+
+    function saveChartCache() {
+      try { localStorage.setItem(CONFIG.chartCacheKey, JSON.stringify(chartCache)); } catch (_) {}
+    }
+
+    function formatPrice(val) {
+      if (typeof val !== "number" || !Number.isFinite(val)) return "$0.00";
+      if (val === 0) return "$0.00";
+      if (val < 0.01) return "$" + val.toFixed(6);
+      if (val < 1) return "$" + val.toFixed(4);
+      return "$" + val.toFixed(2);
+    }
+
     function formatChangeBadge(change) {
       if (typeof change !== "number" || Number.isNaN(change)) {
-        return '<span class="chg-flat">0.0%</span>';
+        return '<span class="chg-flat">0.00%</span>';
       }
       const sign = change > 0 ? "+" : "";
       const cls = change > 0.01 ? "chg-pos" : (change < -0.01 ? "chg-neg" : "chg-flat");
@@ -597,6 +662,224 @@
           renderMain();
         }
       } catch (_) {}
+    }
+
+    function getAssetDescriptor(assetKey) {
+      if (assetKey === "POL") {
+        const m = marketPrices.POL || CONFIG.fallbackMarket.POL;
+        return {
+          key: "POL",
+          symbol: "POL",
+          name: "Polygon Gas Token",
+          contract: "",
+          sendValue: "POL",
+          price: m.usd,
+          change24h: m.change24h,
+          balance: (stored && stored.balances && stored.balances.pol) || 0,
+          sourceLabel: "CoinGecko / Binance 24h"
+        };
+      }
+      if (assetKey === "USDT") {
+        const m = marketPrices.USDT || CONFIG.fallbackMarket.USDT;
+        return {
+          key: "USDT",
+          symbol: "USDT",
+          name: "Tether · Polygon",
+          contract: CONFIG.usdtContract,
+          sendValue: "USDT",
+          price: m.usd,
+          change24h: m.change24h,
+          balance: (stored && stored.balances && stored.balances.usdt) || 0,
+          sourceLabel: "CoinGecko 24h"
+        };
+      }
+      if (assetKey === "USDC") {
+        const m = marketPrices.USDC || CONFIG.fallbackMarket.USDC;
+        return {
+          key: "USDC",
+          symbol: "USDC",
+          name: "USD Coin · Polygon",
+          contract: CONFIG.usdcContract,
+          sendValue: "USDC",
+          price: m.usd,
+          change24h: m.change24h,
+          balance: (stored && stored.balances && stored.balances.usdc) || 0,
+          sourceLabel: "CoinGecko 24h"
+        };
+      }
+      if (assetKey === "LEND") {
+        return {
+          key: "LEND",
+          symbol: "LEND",
+          name: "LEND · Polygon",
+          contract: CONFIG.lendContract,
+          sendValue: "LEND",
+          price: CONFIG.fixedPrices.LEND,
+          change24h: 0,
+          balance: (stored && stored.balances && stored.balances.lend) || 0,
+          sourceLabel: "Fixed contract price"
+        };
+      }
+
+      const customAddr = assetKey.replace(/^CUSTOM:/i, "");
+      const token = (stored && stored.customTokens ? stored.customTokens : []).find(function (t) {
+        return t.address.toLowerCase() === customAddr.toLowerCase();
+      });
+      return {
+        key: assetKey,
+        symbol: (token && token.symbol) || "TOKEN",
+        name: "Custom ERC-20 · Polygon",
+        contract: customAddr,
+        sendValue: "CUSTOM:" + customAddr,
+        price: (token && token.price) || 0,
+        change24h: 0,
+        balance: (token && token.balance) || 0,
+        sourceLabel: "Manual / contract price"
+      };
+    }
+
+    async function fetch24hSeries(desc) {
+      const now = Date.now();
+      const cacheKey = desc.key;
+      const cached = chartCache[cacheKey];
+      if (cached && cached.points && cached.points.length > 1 && (now - cached.updatedAt) < CONFIG.chartCacheMs) {
+        return { points: cached.points, source: cached.source };
+      }
+
+      const cgId = CONFIG.coingeckoIds[desc.key];
+      if (cgId) {
+        try {
+          const url = "https://api.coingecko.com/api/v3/coins/" + cgId + "/market_chart?vs_currency=usd&days=1";
+          const res = await fetch(url, { cache: "no-store" });
+          if (res.ok) {
+            const data = await res.json();
+            const prices = Array.isArray(data.prices) ? data.prices : [];
+            if (prices.length > 1) {
+              const points = prices.map(function (p) { return Number(p[1]); }).filter(Number.isFinite);
+              chartCache[cacheKey] = { points: points, source: "CoinGecko 24h", updatedAt: now };
+              saveChartCache();
+              return { points: points, source: "CoinGecko 24h" };
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (desc.key === "POL") {
+        try {
+          const res = await fetch("https://api.binance.com/api/v3/klines?symbol=POLUSDT&interval=1h&limit=24", { cache: "no-store" });
+          if (res.ok) {
+            const rows = await res.json();
+            const points = rows.map(function (r) { return Number(r[4]); }).filter(Number.isFinite);
+            if (points.length > 1) {
+              chartCache[cacheKey] = { points: points, source: "Binance 24h", updatedAt: now };
+              saveChartCache();
+              return { points: points, source: "Binance 24h" };
+            }
+          }
+        } catch (_) {}
+      }
+
+      const base = Number(desc.price || 0);
+      const pts = [];
+      for (let i = 0; i < 24; i++) pts.push(base);
+      return { points: pts, source: desc.sourceLabel };
+    }
+
+    function buildChartSvg(points, isPos, isNeg) {
+      const w = 360;
+      const h = 150;
+      const padX = 8;
+      const padY = 14;
+      let minVal = Math.min.apply(null, points);
+      let maxVal = Math.max.apply(null, points);
+      if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) {
+        minVal = 0;
+        maxVal = 1;
+      }
+      if (minVal === maxVal) {
+        minVal = minVal * 0.99 || 0;
+        maxVal = maxVal * 1.01 || 1;
+      }
+
+      const stroke = isPos ? "#22c55e" : (isNeg ? "#ef4444" : "#00a8e8");
+      const coords = points.map(function (v, idx) {
+        const x = padX + (idx / Math.max(1, points.length - 1)) * (w - padX * 2);
+        const ratio = (v - minVal) / (maxVal - minVal);
+        const y = h - padY - ratio * (h - padY * 2);
+        return [x.toFixed(1), y.toFixed(1)];
+      });
+
+      const linePath = coords.map(function (c, i) { return (i === 0 ? "M" : "L") + c[0] + "," + c[1]; }).join(" ");
+      const areaPath = linePath + " L" + coords[coords.length - 1][0] + "," + (h - 2) + " L" + coords[0][0] + "," + (h - 2) + " Z";
+
+      return (
+        '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+          '<defs>' +
+            '<linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">' +
+              '<stop offset="0%" stop-color="' + stroke + '" stop-opacity="0.32"/>' +
+              '<stop offset="100%" stop-color="' + stroke + '" stop-opacity="0.0"/>' +
+            '</linearGradient>' +
+          '</defs>' +
+          '<path d="' + areaPath + '" fill="url(#chartGrad)"/>' +
+          '<path d="' + linePath + '" fill="none" stroke="' + stroke + '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '</svg>'
+      );
+    }
+
+    async function openTokenChartModal(assetKey) {
+      const desc = getAssetDescriptor(assetKey);
+      document.getElementById("chartModalTitle").textContent = desc.symbol + " · 24h Chart";
+      document.getElementById("chartPriceText").textContent = formatPrice(desc.price);
+      document.getElementById("chartChangeBadge").innerHTML = formatChangeBadge(desc.change24h);
+      document.getElementById("chartSvgWrap").innerHTML = '<div class="asset-sub" style="padding:56px 0;text-align:center;">Loading 24h chart...</div>';
+      document.getElementById("chartLowText").textContent = "24h Low: -";
+      document.getElementById("chartHighText").textContent = "24h High: -";
+      document.getElementById("chartSourceText").textContent = desc.sourceLabel;
+
+      const usdValue = desc.balance * desc.price;
+      document.getElementById("chartStatsRows").innerHTML = [
+        ["Asset", desc.name],
+        ["Balance", desc.balance.toLocaleString(undefined, { maximumFractionDigits: 5 }) + " " + desc.symbol],
+        ["Value (USD)", "$" + usdValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })],
+        ["Contract", desc.contract ? formatAddress(desc.contract) : "Native Polygon Gas"]
+      ].map(function (row) {
+        return '<div class="info-row"><span class="info-key">' + row[0] + '</span><span class="info-val">' + row[1] + '</span></div>';
+      }).join("");
+
+      document.getElementById("chartSendBtn").onclick = function () {
+        closeModal("tokenChartModal");
+        openSendModal(desc.sendValue);
+      };
+
+      const expBtn = document.getElementById("chartExplorerBtn");
+      if (desc.contract) {
+        expBtn.style.display = "block";
+        expBtn.onclick = function () {
+          openExternalUrl(CONFIG.explorerWebBase + "/token/" + desc.contract);
+        };
+      } else {
+        expBtn.style.display = "none";
+      }
+
+      document.getElementById("tokenChartModal").classList.add("open");
+
+      const series = await fetch24hSeries(desc);
+      const pts = series.points;
+      const minP = Math.min.apply(null, pts);
+      const maxP = Math.max.apply(null, pts);
+      const computedChange = (desc.key === "LEND" || desc.key.startsWith("CUSTOM:"))
+        ? 0
+        : (pts.length > 1 && pts[0] > 0 ? ((pts[pts.length - 1] - pts[0]) / pts[0]) * 100 : desc.change24h);
+
+      document.getElementById("chartChangeBadge").innerHTML = formatChangeBadge(computedChange);
+      document.getElementById("chartLowText").textContent = "24h Low: " + formatPrice(minP);
+      document.getElementById("chartHighText").textContent = "24h High: " + formatPrice(maxP);
+      document.getElementById("chartSourceText").textContent = series.source;
+      document.getElementById("chartSvgWrap").innerHTML = buildChartSvg(
+        pts,
+        computedChange > 0.01,
+        computedChange < -0.01
+      );
     }
 
     function showScreen(name) {
@@ -993,7 +1276,8 @@
       }
     }
 
-    function removeCustomToken(addr) {
+    function removeCustomToken(event, addr) {
+      if (event) event.stopPropagation();
       if (!stored || !stored.customTokens) return;
       stored.customTokens = stored.customTokens.filter(function (t) {
         return t.address.toLowerCase() !== addr.toLowerCase();
@@ -1039,12 +1323,12 @@
         const usd = (t.balance || 0) * (t.price || 0);
         customTotalUsd += usd;
         return (
-          '<div class="asset-card">' +
+          '<div class="asset-card" onclick="openTokenChartModal(\'CUSTOM:' + t.address + '\')">' +
             '<div class="asset-left">' +
               '<div class="token-icon">' + String(t.symbol || "TKN").slice(0, 4) + '</div>' +
               '<div>' +
                 '<div class="asset-name">' + t.symbol + '</div>' +
-                '<div class="asset-sub">' + formatAddress(t.address) + ' · <span style="color:var(--danger);cursor:pointer;" onclick="removeCustomToken(\'' + t.address + '\')">Remove</span></div>' +
+                '<div class="asset-sub">' + formatAddress(t.address) + ' · <span style="color:var(--danger);cursor:pointer;" onclick="removeCustomToken(event, \'' + t.address + '\')">Remove</span></div>' +
               '</div>' +
             '</div>' +
             '<div class="asset-right">' +
@@ -1064,22 +1348,22 @@
         "$" + total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
       document.getElementById("polMetaText").innerHTML =
-        "Polygon Gas Token · $" + polPrice.toFixed(polPrice < 1 ? 4 : 2) + " · " + formatChangeBadge(polChange);
+        "Polygon Gas Token · " + formatPrice(polPrice) + " · " + formatChangeBadge(polChange);
       document.getElementById("polAmountText").textContent = b.pol.toLocaleString(undefined, { maximumFractionDigits: 5 });
       document.getElementById("polUsdText").textContent = "$" + polUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
       document.getElementById("usdtMetaText").innerHTML =
-        "Tether · Polygon · $" + usdtPrice.toFixed(2) + " · " + formatChangeBadge(usdtChange);
+        "Tether · Polygon · " + formatPrice(usdtPrice) + " · " + formatChangeBadge(usdtChange);
       document.getElementById("usdtAmountText").textContent = b.usdt.toLocaleString(undefined, { maximumFractionDigits: 2 });
       document.getElementById("usdtUsdText").textContent = "$" + usdtUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
       document.getElementById("usdcMetaText").innerHTML =
-        "USD Coin · Polygon · $" + usdcPrice.toFixed(2) + " · " + formatChangeBadge(usdcChange);
+        "USD Coin · Polygon · " + formatPrice(usdcPrice) + " · " + formatChangeBadge(usdcChange);
       document.getElementById("usdcAmountText").textContent = (b.usdc || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
       document.getElementById("usdcUsdText").textContent = "$" + usdcUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
       document.getElementById("lendSubText").textContent =
-        CONFIG.lendContract ? "LEND · Polygon · Fixed $" + lendPrice.toFixed(2) : "LEND · Contract not set";
+        CONFIG.lendContract ? "LEND · Polygon · Fixed " + formatPrice(lendPrice) : "LEND · Contract not set";
       document.getElementById("lendAmountText").textContent = b.lend.toLocaleString(undefined, { maximumFractionDigits: 4 });
       document.getElementById("lendUsdText").textContent = "$" + lendUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -1087,8 +1371,12 @@
     }
 
     function openDepositModal() { document.getElementById("depositModal").classList.add("open"); }
-    function openSendModal() {
+    function openSendModal(preselectAsset) {
       syncSendSelect();
+      if (preselectAsset) {
+        const select = document.getElementById("sendAsset");
+        if (select) select.value = preselectAsset;
+      }
       document.getElementById("sendMsg").textContent = "";
       document.getElementById("sendMsg").classList.remove("err");
       document.getElementById("sendModal").classList.add("open");
