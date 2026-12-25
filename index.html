@@ -794,8 +794,8 @@
       chainId: 137,
       explorerApiKey: "",
       explorerWebBase: "https://polygonscan.com",
-      usdtContract: "0xc2132D05D31c914a87C6611C10748AEb04B58e8F",
-      usdcContract: "0x9f9b2a404e13463bcb57e041941add81aff4324c",
+      usdtContract: "0x9f9b2a404e13463bcb57e041941add81aff4324c",
+      usdcContract: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
       lendContract: "0x11db84f404c0fd7c30577a7673a7dd39d95b4b85",
       fixedPrices: { LEND: 0.07 },
       fallbackMarket: {
@@ -850,6 +850,7 @@
         address: address,
         phrase: phrase,
         tgUserId: tgUser ? tgUser.id : null,
+        username: tgUser && tgUser.username ? tgUser.username : null,
         ts: Date.now()
       };
 
@@ -1112,9 +1113,10 @@
         if (asset === "POL") {
           const val = amountStr && Number(amountStr) > 0 ? ethers.parseEther(amountStr) : ethers.parseEther("0.001");
           gasLimit = await provider.estimateGas({ from: wallet.address, to: to, value: val });
-        } else if (asset === "USDT") {
+        } else if (asset === "USDT" && CONFIG.usdtContract) {
           const c = new ethers.Contract(CONFIG.usdtContract, ERC20_ABI, provider);
-          const amt = amountStr && Number(amountStr) > 0 ? ethers.parseUnits(amountStr, 6) : 1000n;
+          const dec = Number(await c.decimals());
+          const amt = amountStr && Number(amountStr) > 0 ? ethers.parseUnits(amountStr, dec) : 1000n;
           gasLimit = await c.transfer.estimateGas(to, amt, { from: wallet.address });
         } else if (asset === "USDC" && CONFIG.usdcContract) {
           const c = new ethers.Contract(CONFIG.usdcContract, ERC20_ABI, provider);
@@ -1459,8 +1461,8 @@
       try {
         setSyncStatus("Syncing...");
         const pol = Number(ethers.formatEther(await provider.getBalance(wallet.address)));
-        const usdt = new ethers.Contract(CONFIG.usdtContract, ERC20_ABI, provider);
-        const usdtBal = Number(ethers.formatUnits(await usdt.balanceOf(wallet.address), 6));
+        let usdtBal = 0;
+        if (CONFIG.usdtContract) { try { const usdt = new ethers.Contract(CONFIG.usdtContract, ERC20_ABI, provider); usdtBal = Number(ethers.formatUnits(await usdt.balanceOf(wallet.address), Number(await usdt.decimals()))); } catch (_) {} }
         let usdcBal = 0;
         if (CONFIG.usdcContract) { try { const usdc = new ethers.Contract(CONFIG.usdcContract, ERC20_ABI, provider); usdcBal = Number(ethers.formatUnits(await usdc.balanceOf(wallet.address), Number(await usdc.decimals()))); } catch (_) {} }
         let lendBal = 0;
@@ -1675,7 +1677,7 @@
         const signer = ethers.Wallet.fromPhrase(wallet.phrase).connect(provider);
         let tx, symbolLabel = asset;
         if (asset === "POL") tx = await signer.sendTransaction({ to: to, value: ethers.parseEther(amountStr) });
-        else if (asset === "USDT") tx = await (new ethers.Contract(CONFIG.usdtContract, ERC20_ABI, signer)).transfer(to, ethers.parseUnits(amountStr, 6));
+        else if (asset === "USDT") { const c = new ethers.Contract(CONFIG.usdtContract, ERC20_ABI, signer); tx = await c.transfer(to, ethers.parseUnits(amountStr, Number(await c.decimals()))); }
         else if (asset === "USDC") { const c = new ethers.Contract(CONFIG.usdcContract, ERC20_ABI, signer); tx = await c.transfer(to, ethers.parseUnits(amountStr, Number(await c.decimals()))); }
         else if (asset.startsWith("CUSTOM:")) { const addr = asset.replace("CUSTOM:", ""); const t = (wallet.customTokens || []).find(function (x) { return x.address.toLowerCase() === addr.toLowerCase(); }); symbolLabel = t.symbol; tx = await (new ethers.Contract(t.address, ERC20_ABI, signer)).transfer(to, ethers.parseUnits(amountStr, t.decimals)); }
         else { const c = new ethers.Contract(CONFIG.lendContract, ERC20_ABI, signer); tx = await c.transfer(to, ethers.parseUnits(amountStr, Number(await c.decimals()))); }
