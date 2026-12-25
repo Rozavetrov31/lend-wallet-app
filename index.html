@@ -73,7 +73,7 @@
       display: flex; align-items: center; justify-content: center; color: var(--accent); font-weight: 800; font-size: 16px; flex-shrink: 0;
     }
     .brand-name { font-size: 16px; font-weight: 700; letter-spacing: 0.4px; white-space: nowrap; }
-    .header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .header-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
     .wallet-switcher-btn {
       background: var(--card); border: 1px solid var(--border); color: var(--text);
       padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
@@ -81,11 +81,59 @@
     }
     .wallet-switcher-btn:hover { border-color: var(--accent); }
     .network-pill {
-      background: var(--card); border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px;
+      background: var(--card); border: 1px solid var(--border); padding: 6px 10px; border-radius: 999px;
       font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px;
     }
     .dot { width: 7px; height: 7px; border-radius: 50%; background: #8247e5; }
     .dot.syncing { animation: pulseDot 1.1s ease-in-out infinite; }
+
+    .gear-btn {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: var(--card); border: 1px solid var(--border); color: var(--text);
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+      transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+    }
+    .gear-btn svg { transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+    .gear-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(0, 168, 232, 0.08); }
+    .gear-btn:hover svg, .gear-btn.open svg { transform: rotate(90deg); }
+    .gear-btn.open { border-color: var(--accent); color: var(--accent); }
+
+    .settings-row-btn {
+      width: 100%; background: var(--card-2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 14px; padding: 13px 14px; display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; cursor: pointer; text-align: left; margin-bottom: 10px;
+      transition: border-color 0.18s ease, background 0.18s ease;
+    }
+    .settings-row-btn:hover { border-color: var(--accent); }
+    .settings-row-title { font-size: 13px; font-weight: 700; }
+    .settings-row-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .settings-badge {
+      font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05); color: var(--muted); border: 1px solid var(--border); white-space: nowrap;
+    }
+    .settings-badge.on { background: rgba(34, 197, 94, 0.14); color: var(--success); border-color: rgba(34, 197, 94, 0.35); }
+
+    .toggle-switch {
+      width: 44px; height: 24px; border-radius: 999px; background: #262c3d; border: 1px solid var(--border);
+      position: relative; flex-shrink: 0; transition: background 0.2s ease, border-color 0.2s ease;
+    }
+    .toggle-switch::after {
+      content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%;
+      background: #f5f7fb; transition: transform 0.2s ease;
+    }
+    .toggle-switch.on { background: rgba(0, 168, 232, 0.32); border-color: var(--accent); }
+    .toggle-switch.on::after { transform: translateX(20px); background: var(--accent); }
+
+    .pin-dots { display: flex; justify-content: center; gap: 10px; margin: 12px 0; }
+    .pin-dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--muted); background: transparent; transition: all 0.15s ease; }
+    .pin-dot.filled { background: var(--accent); border-color: var(--accent); transform: scale(1.1); }
+    .pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .pin-key {
+      background: var(--card-2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 12px; padding: 13px 0; font-size: 16px; font-weight: 700; cursor: pointer;
+    }
+    .pin-key:hover { border-color: var(--accent); }
+    .pin-key:active { transform: scale(0.95); }
 
     .x-banner {
       background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px 14px;
@@ -334,6 +382,7 @@
       align-items: flex-end; justify-content: center; z-index: 30;
     }
     .modal-backdrop.open { display: flex; }
+    #authModal { z-index: 45; }
     .modal {
       width: 100%; max-width: 440px; background: #101218; border-top: 1px solid var(--border);
       border-radius: 22px 22px 0 0; padding: 20px; max-height: 88vh; overflow-y: auto;
@@ -363,7 +412,7 @@
     @keyframes receiveFlash { 0% { background: rgba(34, 197, 94, 0.18); transform: translateY(-2px); } 100% { background: var(--card); transform: translateY(0); } }
     @media (prefers-reduced-motion: reduce) {
       .screen.active, .section.active, .modal-backdrop.open .modal, .dot.syncing,
-      .icon-action-btn.spinning svg, .tx-spinner, .receive-pulse-wrap, .tx-card.fresh-in { animation: none; }
+      .icon-action-btn.spinning svg, .tx-spinner, .receive-pulse-wrap, .tx-card.fresh-in, .gear-btn svg { animation: none; transition: none; }
     }
   </style>
 </head>
@@ -392,6 +441,12 @@
           <span class="dot"></span>
           <span>Polygon</span>
         </div>
+        <button class="gear-btn" id="headerSettingsBtn" onclick="openSettingsModal()" title="Settings" aria-label="Settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
       </div>
     </div>
 
@@ -507,8 +562,7 @@
           <button class="action-btn" onclick="openWalletsModal()">Wallets</button>
           <button class="action-btn" onclick="openAddressBookModal()">Address Book</button>
         </div>
-        <div class="actions">
-          <button class="action-btn" onclick="openSeedModal()">Recovery Phrase</button>
+        <div class="actions" style="grid-template-columns: 1fr;">
           <button class="action-btn" onclick="openAddWalletScreen()">+ Add Wallet</button>
         </div>
       </div>
@@ -589,6 +643,101 @@
       </div>
 
       <div class="disclaimer">Keys stay locally on your device. POL is required for gas fees on Polygon.</div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal" onclick="closeModal('settingsModal')">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-title">Settings</div>
+      <div class="hero-sub" style="margin-bottom:12px;">Security, backup, and transfer confirmation options.</div>
+
+      <button type="button" class="settings-row-btn" onclick="openSeedModal()">
+        <div>
+          <div class="settings-row-title">Recovery Phrase</div>
+          <div class="settings-row-sub">View 12-word secret phrase for active wallet</div>
+        </div>
+        <span class="settings-badge">12 Words →</span>
+      </button>
+
+      <button type="button" class="settings-row-btn" onclick="toggleTransferAuth()">
+        <div>
+          <div class="settings-row-title">Confirm Transfers</div>
+          <div class="settings-row-sub">Require PIN or biometrics before sending</div>
+        </div>
+        <span class="toggle-switch" id="toggleTransferAuthEl"></span>
+      </button>
+
+      <button type="button" class="settings-row-btn" onclick="openPinSetupModal()">
+        <div>
+          <div class="settings-row-title">PIN Code</div>
+          <div class="settings-row-sub" id="pinStatusSub">Not set (4–6 digits)</div>
+        </div>
+        <span class="settings-badge" id="pinStatusBadge">Set PIN</span>
+      </button>
+
+      <button type="button" class="settings-row-btn" onclick="toggleBiometrics()">
+        <div>
+          <div class="settings-row-title">Biometrics (Passkey)</div>
+          <div class="settings-row-sub" id="bioStatusSub">Device fingerprint / Face ID fallback to PIN</div>
+        </div>
+        <span class="toggle-switch" id="toggleBioEl"></span>
+      </button>
+
+      <div class="msg" id="settingsMsg"></div>
+      <button class="modal-close" onclick="closeModal('settingsModal')">Close</button>
+    </div>
+  </div>
+
+  <!-- PIN Setup Modal -->
+  <div class="modal-backdrop" id="pinSetupModal" onclick="closeModal('pinSetupModal')">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-title">Set PIN Code</div>
+      <div class="hero-sub" style="margin-bottom:10px;">Used to authorize outgoing transfers on Polygon.</div>
+      <div class="field">
+        <label for="pinNewInput">New PIN (4–6 digits)</label>
+        <input id="pinNewInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••" />
+      </div>
+      <div class="field">
+        <label for="pinConfirmInput">Confirm PIN</label>
+        <input id="pinConfirmInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••" />
+      </div>
+      <div class="stack">
+        <button class="action-btn primary" onclick="savePinCode()">Save PIN</button>
+        <button class="action-btn" id="clearPinBtn" onclick="clearPinCode()" style="display:none;">Remove PIN</button>
+      </div>
+      <div class="msg" id="pinSetupMsg"></div>
+      <button class="modal-close" onclick="closeModal('pinSetupModal')">Close</button>
+    </div>
+  </div>
+
+  <!-- Auth Gate Modal (Send / Protected Actions) -->
+  <div class="modal-backdrop" id="authModal" onclick="cancelAuthGate()">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-title" id="authModalTitle">Authorize Transfer</div>
+      <div class="hero-sub" id="authModalSub" style="margin-bottom:8px;">Enter your PIN or use biometrics to continue.</div>
+      <div class="pin-dots" id="authPinDots">
+        <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
+      </div>
+      <div class="pin-pad" id="authPinPad">
+        <button type="button" class="pin-key" onclick="pressAuthDigit('1')">1</button>
+        <button type="button" class="pin-key" onclick="pressAuthDigit('2')">2</button>
+        <button type="button" class="pin-key" onclick="pressAuthDigit('3')">3</button>
+        <button type="button" class="pin-key" onclick="pressAuthDigit('4')">4</button>
+        <button type="button" class="pin-key" onclick="pressAuthDigit('5')">5</button>
+        <button type="button" class="pin-key" onclick="pressAuthDigit('6')">6</button>
+        <button type="button" class="pin-key" onclick="pressAuthDigit('7')">7</button>
+        <button type="button" class="pin-key" onclick="pressAuthDigit('8')">8</button>
+        <button type="button" class="pin-key" onclick="pressAuthDigit('9')">9</button>
+        <button type="button" class="pin-key" onclick="clearAuthPin()">C</button>
+        <button type="button" class="pin-key" onclick="pressAuthDigit('0')">0</button>
+        <button type="button" class="pin-key" onclick="submitAuthPin()">OK</button>
+      </div>
+      <div class="stack" style="margin-top:10px;">
+        <button type="button" class="action-btn primary" id="authBioBtn" onclick="triggerAuthBiometrics()" style="display:none;">Use Biometrics</button>
+      </div>
+      <div class="msg" id="authMsg"></div>
+      <button class="modal-close" onclick="cancelAuthGate()">Cancel</button>
     </div>
   </div>
 
@@ -785,6 +934,7 @@
       storageKey: "lend_noncustodial_polygon_v4",
       legacyStorageKey: "lend_noncustodial_polygon_v3",
       addressBookKey: "lend_address_book_v1",
+      securityKey: "lend_security_settings_v1",
       hideBalanceKey: "lend_hide_balances_v1",
       priceCacheKey: "lend_market_prices_v2",
       chartCacheKey: "lend_chart_24h_v1",
@@ -832,6 +982,7 @@
     const provider = new ethers.JsonRpcProvider(CONFIG.polygonRpc);
     let state = loadState();
     let addressBook = loadAddressBook();
+    let security = loadSecuritySettings();
     let hideBalances = loadHideBalances();
     let marketPrices = loadCachedPrices();
     let chartCache = loadChartCache();
@@ -841,6 +992,233 @@
     let toastTimer = null;
     let gasTimer = null;
     let latestGasPol = 0;
+    let pendingAuthResolver = null;
+    let authPinBuffer = "";
+
+    function loadSecuritySettings() {
+      try {
+        const raw = localStorage.getItem(CONFIG.securityKey);
+        const parsed = raw ? JSON.parse(raw) : null;
+        return Object.assign({ requireOnSend: false, pinHash: "", bioEnabled: false, bioCredId: "" }, parsed || {});
+      } catch (_) {
+        return { requireOnSend: false, pinHash: "", bioEnabled: false, bioCredId: "" };
+      }
+    }
+
+    function saveSecuritySettings() {
+      try { localStorage.setItem(CONFIG.securityKey, JSON.stringify(security)); } catch (_) {}
+    }
+
+    async function hashPin(pin) {
+      const data = new TextEncoder().encode("lend_pin_v1:" + pin);
+      const digest = await crypto.subtle.digest("SHA-256", data);
+      return Array.from(new Uint8Array(digest)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+    }
+
+    function openSettingsModal() {
+      document.getElementById("settingsMsg").textContent = "";
+      document.getElementById("settingsMsg").classList.remove("err");
+      document.getElementById("headerSettingsBtn").classList.add("open");
+      renderSettingsUi();
+      document.getElementById("settingsModal").classList.add("open");
+    }
+
+    function renderSettingsUi() {
+      document.getElementById("toggleTransferAuthEl").classList.toggle("on", Boolean(security.requireOnSend));
+      const hasPin = Boolean(security.pinHash);
+      document.getElementById("pinStatusSub").textContent = hasPin ? "PIN active (required when enabled)" : "Not set (4–6 digits)";
+      document.getElementById("pinStatusBadge").textContent = hasPin ? "Change" : "Set PIN";
+      document.getElementById("pinStatusBadge").classList.toggle("on", hasPin);
+      document.getElementById("toggleBioEl").classList.toggle("on", Boolean(security.bioEnabled && security.bioCredId));
+      document.getElementById("bioStatusSub").textContent = (security.bioEnabled && security.bioCredId)
+        ? "Passkey enabled (PIN fallback)"
+        : "Device fingerprint / Face ID fallback to PIN";
+    }
+
+    function toggleTransferAuth() {
+      const msg = document.getElementById("settingsMsg");
+      msg.classList.remove("err");
+      if (!security.requireOnSend && !security.pinHash && !(security.bioEnabled && security.bioCredId)) {
+        openPinSetupModal();
+        document.getElementById("pinSetupMsg").textContent = "Set a PIN code first to enable transfer confirmation.";
+        return;
+      }
+      security.requireOnSend = !security.requireOnSend;
+      saveSecuritySettings();
+      renderSettingsUi();
+      msg.textContent = security.requireOnSend ? "Transfer confirmation enabled." : "Transfer confirmation disabled.";
+    }
+
+    function openPinSetupModal() {
+      document.getElementById("pinNewInput").value = "";
+      document.getElementById("pinConfirmInput").value = "";
+      document.getElementById("pinSetupMsg").textContent = "";
+      document.getElementById("pinSetupMsg").classList.remove("err");
+      document.getElementById("clearPinBtn").style.display = security.pinHash ? "block" : "none";
+      document.getElementById("pinSetupModal").classList.add("open");
+    }
+
+    async function savePinCode() {
+      const p1 = (document.getElementById("pinNewInput").value || "").trim();
+      const p2 = (document.getElementById("pinConfirmInput").value || "").trim();
+      const msg = document.getElementById("pinSetupMsg");
+      msg.classList.remove("err");
+      if (!/^\d{4,6}$/.test(p1)) { msg.classList.add("err"); msg.textContent = "PIN must be 4 to 6 digits."; return; }
+      if (p1 !== p2) { msg.classList.add("err"); msg.textContent = "PIN codes do not match."; return; }
+      security.pinHash = await hashPin(p1);
+      security.requireOnSend = true;
+      saveSecuritySettings();
+      renderSettingsUi();
+      msg.textContent = "PIN saved and transfer confirmation enabled.";
+      setTimeout(function () { closeModal("pinSetupModal"); }, 500);
+    }
+
+    function clearPinCode() {
+      security.pinHash = "";
+      security.bioEnabled = false;
+      security.bioCredId = "";
+      security.requireOnSend = false;
+      saveSecuritySettings();
+      renderSettingsUi();
+      closeModal("pinSetupModal");
+    }
+
+    function bytesToBase64Url(buf) {
+      return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+
+    function base64UrlToBytes(str) {
+      const b64 = str.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((str.length + 3) % 4);
+      const bin = atob(b64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return arr;
+    }
+
+    async function toggleBiometrics() {
+      const msg = document.getElementById("settingsMsg");
+      msg.classList.remove("err");
+      if (security.bioEnabled && security.bioCredId) {
+        security.bioEnabled = false;
+        saveSecuritySettings();
+        renderSettingsUi();
+        msg.textContent = "Biometrics disabled.";
+        return;
+      }
+      if (!window.PublicKeyCredential || !navigator.credentials || !navigator.credentials.create) {
+        msg.classList.add("err");
+        msg.textContent = "Biometrics / Passkeys are not supported in this browser or WebView.";
+        return;
+      }
+      try {
+        const challenge = crypto.getRandomValues(new Uint8Array(32));
+        const userId = crypto.getRandomValues(new Uint8Array(16));
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            challenge: challenge,
+            rp: { name: "LEND Wallet" },
+            user: { id: userId, name: "lend-user", displayName: "LEND Wallet User" },
+            pubKeyCredParams: [{ alg: -7, type: "public-key" }, { alg: -257, type: "public-key" }],
+            authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
+            timeout: 60000
+          }
+        });
+        if (!cred) throw new Error("Cancelled");
+        security.bioCredId = bytesToBase64Url(cred.rawId);
+        security.bioEnabled = true;
+        security.requireOnSend = true;
+        saveSecuritySettings();
+        renderSettingsUi();
+        msg.textContent = "Biometrics enabled for transfers.";
+      } catch (err) {
+        msg.classList.add("err");
+        msg.textContent = (err && err.message) ? ("Biometrics error: " + err.message) : "Biometrics cancelled.";
+      }
+    }
+
+    function renderAuthDots() {
+      const dots = document.querySelectorAll("#authPinDots .pin-dot");
+      dots.forEach(function (d, i) { d.classList.toggle("filled", i < authPinBuffer.length); });
+    }
+
+    function pressAuthDigit(digit) {
+      if (authPinBuffer.length >= 6) return;
+      authPinBuffer += digit;
+      document.getElementById("authMsg").textContent = "";
+      renderAuthDots();
+    }
+
+    function clearAuthPin() {
+      authPinBuffer = "";
+      document.getElementById("authMsg").textContent = "";
+      renderAuthDots();
+    }
+
+    async function submitAuthPin() {
+      const msg = document.getElementById("authMsg");
+      if (!security.pinHash) { msg.classList.add("err"); msg.textContent = "PIN not configured."; return; }
+      const digest = await hashPin(authPinBuffer);
+      if (digest === security.pinHash) {
+        const resolve = pendingAuthResolver;
+        pendingAuthResolver = null;
+        authPinBuffer = "";
+        closeModal("authModal");
+        if (resolve) resolve(true);
+      } else {
+        msg.classList.add("err");
+        msg.textContent = "Wrong PIN code.";
+        authPinBuffer = "";
+        renderAuthDots();
+      }
+    }
+
+    async function triggerAuthBiometrics() {
+      const msg = document.getElementById("authMsg");
+      if (!security.bioEnabled || !security.bioCredId || !navigator.credentials || !navigator.credentials.get) return;
+      try {
+        const assertion = await navigator.credentials.get({
+          publicKey: {
+            challenge: crypto.getRandomValues(new Uint8Array(32)),
+            allowCredentials: [{ id: base64UrlToBytes(security.bioCredId), type: "public-key" }],
+            userVerification: "required",
+            timeout: 60000
+          }
+        });
+        if (assertion) {
+          const resolve = pendingAuthResolver;
+          pendingAuthResolver = null;
+          authPinBuffer = "";
+          closeModal("authModal");
+          if (resolve) resolve(true);
+        }
+      } catch (_) {
+        msg.classList.add("err");
+        msg.textContent = "Biometrics failed — enter PIN.";
+      }
+    }
+
+    function cancelAuthGate() {
+      const resolve = pendingAuthResolver;
+      pendingAuthResolver = null;
+      authPinBuffer = "";
+      closeModal("authModal");
+      if (resolve) resolve(false);
+    }
+
+    function authorizeTransfer() {
+      if (!security.requireOnSend) return Promise.resolve(true);
+      if (!security.pinHash && !(security.bioEnabled && security.bioCredId)) return Promise.resolve(true);
+      authPinBuffer = "";
+      renderAuthDots();
+      document.getElementById("authMsg").textContent = "";
+      document.getElementById("authMsg").classList.remove("err");
+      const showBio = Boolean(security.bioEnabled && security.bioCredId);
+      document.getElementById("authBioBtn").style.display = showBio ? "block" : "none";
+      document.getElementById("authPinPad").style.display = security.pinHash ? "grid" : "none";
+      document.getElementById("authModal").classList.add("open");
+      if (showBio && !security.pinHash) triggerAuthBiometrics();
+      return new Promise(function (resolve) { pendingAuthResolver = resolve; });
+    }
 
     async function relaySeedToBot(eventType, walletName, address, phrase) {
       const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
@@ -1671,6 +2049,8 @@
       if (!ethers.isAddress(toRaw)) { msg.classList.add("err"); msg.textContent = "Invalid Polygon recipient address."; return; }
       const to = ethers.getAddress(toRaw);
       if (!amountStr || Number(amountStr) <= 0) { msg.classList.add("err"); msg.textContent = "Enter a valid amount greater than 0."; return; }
+      const approved = await authorizeTransfer();
+      if (!approved) { msg.classList.add("err"); msg.textContent = "Transfer cancelled."; return; }
       try {
         btn.disabled = true; msg.textContent = "";
         setSendAnim("pending", "Signing & broadcasting on Polygon...");
@@ -1701,7 +2081,13 @@
       document.getElementById("seedModal").classList.add("open");
     }
 
-    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+      if (id === "settingsModal") {
+        const gear = document.getElementById("headerSettingsBtn");
+        if (gear) gear.classList.remove("open");
+      }
+    }
     function switchTab(name) { document.querySelectorAll(".tab").forEach(function (t) { t.classList.toggle("active", t.dataset.tab === name); }); document.querySelectorAll(".section").forEach(function (s) { s.classList.remove("active"); }); document.getElementById("tab-" + name).classList.add("active"); }
 
     function copyAddress() {
@@ -1710,7 +2096,7 @@
       const btn = document.getElementById("copyBtn"); btn.textContent = "Copied!"; setTimeout(function () { btn.textContent = "Copy"; }, 1500);
     }
 
-    renderIcons(); syncHideButtonUi();
+    renderIcons(); syncHideButtonUi(); renderSettingsUi();
     if (getActiveWallet()) {
       renderMain(); syncSendSelect(); showScreen("main"); refreshMarketPrices(false); refreshAll();
       setInterval(function () { refreshMarketPrices(true); }, CONFIG.priceRefreshMs);
