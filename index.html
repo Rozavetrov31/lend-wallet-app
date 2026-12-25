@@ -66,31 +66,77 @@
     .tx-toast.sent .tx-toast-amt { color: var(--text); }
     .tx-toast.received .tx-toast-amt { color: var(--success); }
 
-    .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 8px; }
-    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      gap: 8px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
     .logo {
       width: 34px; height: 34px; border-radius: 50%; background: #000; border: 1px solid var(--border);
       display: flex; align-items: center; justify-content: center; color: var(--accent); font-weight: 800; font-size: 16px; flex-shrink: 0;
     }
-    .brand-name { font-size: 16px; font-weight: 700; letter-spacing: 0.4px; white-space: nowrap; }
-    .header-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+    .brand-name {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
     .wallet-switcher-btn {
       background: var(--card); border: 1px solid var(--border); color: var(--text);
       padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
-      display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+      max-width: 112px;
+    }
+    .wallet-switcher-btn span:first-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .wallet-switcher-btn:hover { border-color: var(--accent); }
     .network-pill {
-      background: var(--card); border: 1px solid var(--border); padding: 6px 10px; border-radius: 999px;
-      font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
     }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: #8247e5; }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #8247e5;
+      flex-shrink: 0;
+    }
     .dot.syncing { animation: pulseDot 1.1s ease-in-out infinite; }
 
     .gear-btn {
       width: 32px; height: 32px; border-radius: 50%;
       background: var(--card); border: 1px solid var(--border); color: var(--text);
       display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+      flex-shrink: 0;
       transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
     }
     .gear-btn svg { transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
@@ -437,9 +483,9 @@
           <span id="headerWalletLabel">Wallet 1</span>
           <span>▾</span>
         </button>
-        <div class="network-pill">
+        <div class="network-pill" title="Polygon Mainnet">
           <span class="dot"></span>
-          <span>Polygon</span>
+          <span>POL</span>
         </div>
         <button class="gear-btn" id="headerSettingsBtn" onclick="openSettingsModal()" title="Settings" aria-label="Settings">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
